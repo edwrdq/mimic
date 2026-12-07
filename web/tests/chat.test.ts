@@ -12,6 +12,7 @@ import * as chat from "@/app/api/chat/route";
 import * as dry from "@/app/api/chat/dry-run/route";
 import * as models from "@/app/api/models/route";
 import * as chatById from "@/app/api/chats/[id]/route";
+import * as chatsList from "@/app/api/chats/route";
 import { fresh, login, params, req } from "./helpers";
 
 const KEY = "sk-or-test-key-123";
@@ -362,6 +363,30 @@ describe("chat API", () => {
     await expect(async () => {
       for await (const _ of streamOllama({ model: "ollama/x", messages: [], ollamaUrl: "http://x", fetchImpl: down })) void _;
     }).rejects.toThrow(/isn't reachable/);
+  });
+
+  it("deleting a chat removes it and its messages for every device", async () => {
+    const cookie = await login();
+    const id = seed();
+    vi.stubGlobal("fetch", vi.fn(async () => sse([delta("ya")])));
+    const ev = await events(await chat.POST(req("/api/chat", { method: "POST", cookie, json: { personaId: id, message: "tacos?", model: "x/y:free" } })));
+    const chatId = ev[0].data.chatId as number;
+    const p = params({ id: String(chatId) });
+
+    expect((await chatById.DELETE(req(`/api/chats/${chatId}`, { method: "DELETE" }), p)).status).toBe(401);
+    expect((await chatById.DELETE(req(`/api/chats/${chatId}`, { method: "DELETE", cookie }), p)).status).toBe(200);
+    expect((await chatById.GET(req(`/api/chats/${chatId}`, { cookie }), p)).status).toBe(404);
+    const { getDb } = await import("@/lib/db");
+    expect(getDb().prepare("SELECT count(*) AS n FROM chat_messages WHERE chat_id = ?").get(chatId)).toEqual({ n: 0 });
+    const list = (await (await chatsList.GET(req(`/api/chats?personaId=${id}`, { cookie }))).json()) as { chats: { id: number }[] };
+    expect(list.chats.some((c) => c.id === chatId)).toBe(false);
+
+    // another device still showing it gets a clear 404 instead of writing into a deleted chat
+    const stale = await chat.POST(req("/api/chat", { method: "POST", cookie, json: { personaId: id, chatId, message: "hello?", model: "x/y:free" } }));
+    expect(stale.status).toBe(404);
+    expect(await stale.json()).toEqual({ error: "chat not found" });
+    // deleting twice is a 404, which the page treats as already gone
+    expect((await chatById.DELETE(req(`/api/chats/${chatId}`, { method: "DELETE", cookie }), p)).status).toBe(404);
   });
 
   it("reports a free-limit 429 as an error event instead of failing silently", async () => {

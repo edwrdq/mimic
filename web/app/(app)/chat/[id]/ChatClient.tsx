@@ -71,6 +71,47 @@ export default function ChatClient({ persona, chats: initialChats }: { persona: 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Chats live on the server, so another device may have deleted one: refresh the list when
+  // this tab comes back, and leave a chat that no longer exists.
+  const chatIdRef = useRef(chatId);
+  chatIdRef.current = chatId;
+  const busyRef = useRef(busy);
+  busyRef.current = busy;
+  useEffect(() => {
+    const sync = async () => {
+      if (document.visibilityState !== "visible" || busyRef.current) return;
+      const r = await fetch(`/api/chats?personaId=${persona.id}`, { cache: "no-store" }).catch(() => null);
+      if (!r?.ok) return;
+      const list = ((await r.json()) as { chats: ChatSummary[] }).chats;
+      setChats(list);
+      const current = chatIdRef.current;
+      if (current && !list.some((c) => c.id === current)) {
+        loadChat(null);
+        setNotice("That chat was deleted on another device.");
+      }
+    };
+    document.addEventListener("visibilitychange", sync);
+    window.addEventListener("focus", sync);
+    return () => {
+      document.removeEventListener("visibilitychange", sync);
+      window.removeEventListener("focus", sync);
+    };
+  }, [persona.id, loadChat]);
+
+  async function deleteChat() {
+    if (!chatId || busy) return;
+    const title = chats.find((c) => c.id === chatId)?.title || "this chat";
+    if (!window.confirm(`Delete “${title}”? It's removed from the server, so it disappears on every device.`)) return;
+    const r = await fetch(`/api/chats/${chatId}`, { method: "DELETE" });
+    if (!r.ok && r.status !== 404) {
+      setNotice(`couldn't delete: ${((await r.json().catch(() => ({}))) as { error?: string }).error ?? r.status}`);
+      return;
+    }
+    setChats((c) => c.filter((x) => x.id !== chatId));
+    loadChat(null);
+    setNotice("Chat deleted.");
+  }
+
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [bubbles, typing]);
@@ -117,7 +158,15 @@ export default function ChatClient({ persona, chats: initialChats }: { persona: 
       });
       if (!res.ok || !res.body) {
         const j = await res.json().catch(() => ({}));
-        setNotice(j.error ?? `error ${res.status}`);
+        if (res.status === 404 && j.error === "chat not found") {
+          // deleted on another device: start fresh, keeping what was typed
+          setChats((c) => c.filter((x) => x.id !== chatId));
+          await loadChat(null);
+          setInput(text);
+          setNotice("That chat was deleted on another device. Send again to start a new one.");
+        } else {
+          setNotice(j.error ?? `error ${res.status}`);
+        }
       } else {
         const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
         let buf = "";
@@ -220,6 +269,9 @@ export default function ChatClient({ persona, chats: initialChats }: { persona: 
             ))}
           </select>
           <button className="link-button" onClick={showPrompt}>show prompt</button>
+          {chatId && (
+            <button className="link-button danger" onClick={deleteChat} disabled={busy}>delete chat</button>
+          )}
         </div>
         {current?.group === "local" && <p className="muted privacy-note">Runs on the Ollama machine: messages stay local. Big models can take a while to start.</p>}
         {current?.group === "free" && <p className="privacy-note">Free endpoints are often served by providers that log or train on prompts: real messages go to them.</p>}
