@@ -1,0 +1,13 @@
+{
+  "guild": {"id": "1", "name": "Friends", "iconUrl": ""},
+  "channel": {"id": "2", "type": "GuildTextChat", "categoryId": "3", "category": "Text", "name": "general", "topic": null},
+  "dateRange": {"after": null, "before": null},
+  "exportedAt": "2024-12-05T00:00:00+00:00",
+  "messages": [
+    {"id": "10", "type": "Default", "timestamp": "2024-12-01T21:00:00.000+00:00", "timestampEdited": null, "isPinned": false, "content": "anyone playing tonight", "author": {"id": "100", "name": "samwise", "discriminator": "0000", "nickname": "Sam", "isBot": false}, "attachments": [], "embeds": [], "reactions": [], "mentions": []},
+    {"id": "11", "type": "Default", "timestamp": "2024-12-01T21:01:00.000+00:00", "timestampEdited": "2024-12-01T21:02:00.000+00:00", "isPinned": false, "content": "im down after 9", "author": {"id": "101", "name": "alexr", "discriminator": "0000", "nickname": null, "isBot": false}, "attachments": [], "embeds": [], "reactions": [], "mentions": []},
+    {"id": "12", "type": "Default", "timestamp": "2024-12-01T21:01:10.000+00:00", "timestampEdited": null, "isPinned": false, "content": "", "author": {"id": "101", "name": "alexr", "discriminator": "0000", "nickname": null, "isBot": false}, "attachments": [{"id": "5", "url": "x.png", "fileName": "x.png"}], "embeds": [], "reactions": [], "mentions": []},
+    {"id": "13", "type": "ChannelPinnedMessage", "timestamp": "2024-12-01T21:02:00.000+00:00", "timestampEdited": null, "isPinned": false, "content": "Pinned a message.", "author": {"id": "100", "name": "samwise", "discriminator": "0000", "nickname": "Sam", "isBot": false}, "attachments": [], "embeds": [], "reactions": [], "mentions": []}
+  ],
+  "messageCount": 4
+}

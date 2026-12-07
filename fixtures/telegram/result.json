@@ -1,0 +1,13 @@
+{
+ "name": "Sam",
+ "type": "personal_chat",
+ "id": 4242,
+ "messages": [
+  {"id": 1, "type": "service", "date": "2024-12-01T20:59:00", "date_unixtime": "1733086740", "actor": "Sam", "action": "phone_call", "text": "", "text_entities": []},
+  {"id": 2, "type": "message", "date": "2024-12-01T21:00:00", "date_unixtime": "1733086800", "from": "Sam", "from_id": "user1", "text": "u up?", "text_entities": [{"type": "plain", "text": "u up?"}]},
+  {"id": 3, "type": "message", "date": "2024-12-01T21:01:00", "date_unixtime": "1733086860", "from": "Alex Rivera", "from_id": "user2", "text": ["ya check this ", {"type": "link", "text": "https://example.com"}, " lol"], "text_entities": []},
+  {"id": 4, "type": "message", "date": "2024-12-01T21:01:30", "date_unixtime": "1733086890", "from": "Alex Rivera", "from_id": "user2", "photo": "photos/photo_1.jpg", "width": 800, "height": 600, "text": "", "text_entities": []},
+  {"id": 5, "type": "message", "date": "2024-12-01T21:02:00", "date_unixtime": "1733086920", "edited": "2024-12-01T21:03:00", "from": "Alex Rivera", "from_id": "user2", "text": "its so good", "text_entities": [{"type": "plain", "text": "its so good"}]},
+  {"id": 6, "type": "message", "date": "2024-12-01T21:04:00", "date_unixtime": "1733087040", "from": "Sam", "from_id": "user1", "text": [{"type": "bold", "text": "WOW"}], "text_entities": []}
+ ]
+}

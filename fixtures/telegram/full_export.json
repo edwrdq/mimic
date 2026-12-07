@@ -1,0 +1,18 @@
+{
+ "about": "Here is the data you requested.",
+ "personal_information": {"first_name": "Alex", "last_name": "Rivera"},
+ "chats": {
+  "about": "This page lists all chats from this export.",
+  "list": [
+   {"name": "Sam", "type": "personal_chat", "id": 4242, "messages": [
+     {"id": 2, "type": "message", "date": "2024-12-01T21:00:00", "from": "Sam", "text": "u up?"},
+     {"id": 3, "type": "message", "date": "2024-12-01T21:01:00", "from": "Alex Rivera", "text": "ya"}
+   ]},
+   {"name": "Book Club", "type": "private_group", "id": 99, "messages": [
+     {"id": 7, "type": "service", "date": "2024-12-02T10:00:00", "actor": "Jordan", "action": "create_group", "text": ""},
+     {"id": 8, "type": "message", "date": "2024-12-02T10:01:00", "from": "Jordan", "text": "chapter 3 by friday"},
+     {"id": 9, "type": "message", "date": "2024-12-02T10:05:00", "from": null, "text": "hello from a deleted account"}
+   ]}
+  ]
+ }
+}

@@ -1,0 +1,5 @@
+[
+  {"ID": 3, "Timestamp": "2024-12-01 21:05:00", "Contents": "yeah ill bring snacks", "Attachments": ""},
+  {"ID": 2, "Timestamp": "2024-12-01 21:01:00", "Contents": "", "Attachments": "https://cdn.example.com/a.png"},
+  {"ID": 1, "Timestamp": "2024-12-01 21:00:00", "Contents": "omw", "Attachments": ""}
+]

@@ -1,0 +1,17 @@
+# build output
+target/
+node_modules/
+.next/
+out/
+*.tsbuildinfo
+next-env.d.ts
+
+# private data: never commit
+*.db
+*.db-*
+*.sqlite
+*.mimic
+exports/
+*.zip
+.env*
+!.env.example
