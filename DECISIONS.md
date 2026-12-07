@@ -97,3 +97,9 @@ Choices made while building that differ from, or fill gaps in, ARCHITECTURE.md.
 - `/status` shows the GPU (temperature, load, power, clock and VRAM from `nvidia-smi`, with a mood line for the temperature), what Ollama has loaded and how much of it is on the GPU, CPU temperature and fans (Linux hwmon), memory, battery, uptime, and the app's own counts. It refreshes every 3 seconds while the tab is visible, and keeps three minutes of temperature and load history in the browser.
 - Every probe is optional: no `nvidia-smi` or no hwmon gives empty values, not errors. Several open status pages share one probe per second.
 - Reads from `/sys` are marked `turbopackIgnore` so the build doesn't try to trace them.
+
+## Chat export and import
+
+- "export" on the chat page downloads the chat as JSON: `{mimicChat: 1, persona, title, createdAt, messages: [{role, content, model, at}]}`. "import" restores such a file as a new chat on the persona you're viewing, keeping its title, models and times. Importing never merges into or overwrites an existing chat.
+- Which examples each reply used isn't exported: those ids point at examples that are rebuilt whenever the persona gets new data. Restored replies have no examples link.
+- A file exported from a different persona can still be imported; the page says so.

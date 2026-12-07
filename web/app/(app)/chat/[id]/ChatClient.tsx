@@ -31,7 +31,8 @@ export default function ChatClient({ persona, chats: initialChats }: { persona: 
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const [typing, setTyping] = useState(false);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null); // errors
+  const [info, setInfo] = useState<string | null>(null); // everything else
   const [prompt, setPrompt] = useState<string | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
 
@@ -87,7 +88,7 @@ export default function ChatClient({ persona, chats: initialChats }: { persona: 
       const current = chatIdRef.current;
       if (current && !list.some((c) => c.id === current)) {
         loadChat(null);
-        setNotice("That chat was deleted on another device.");
+        setInfo("That chat was deleted on another device.");
       }
     };
     document.addEventListener("visibilitychange", sync);
@@ -98,10 +99,44 @@ export default function ChatClient({ persona, chats: initialChats }: { persona: 
     };
   }, [persona.id, loadChat]);
 
+  const importRef = useRef<HTMLInputElement>(null);
+
+  async function importFile(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    let data: unknown;
+    try {
+      data = JSON.parse(await file.text());
+    } catch {
+      setNotice(`${file.name} isn't a mimic chat export`);
+      return;
+    }
+    const r = await fetch("/api/chats/import", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ personaId: persona.id, chat: data }),
+    });
+    const j = (await r.json().catch(() => ({}))) as { chatId?: number; messages?: number; personaMismatch?: boolean; error?: string };
+    if (!r.ok || !j.chatId) {
+      setNotice(`couldn't import: ${j.error ?? r.status}`);
+      return;
+    }
+    const list = await fetch(`/api/chats?personaId=${persona.id}`, { cache: "no-store" }).then((x) => x.json()).catch(() => null);
+    if (list?.chats) setChats(list.chats);
+    await loadChat(j.chatId);
+    const from = (data as { persona?: string }).persona;
+    const title = (data as { title?: string }).title;
+    setNotice(null);
+    setInfo(
+      `Restored ${title ? `“${title}”` : "the chat"}.` + (j.personaMismatch ? ` It was exported from ${from}; it's now a chat with ${persona.name}.` : ""),
+    );
+  }
+
   async function deleteChat() {
     if (!chatId || busy) return;
     const title = chats.find((c) => c.id === chatId)?.title || "this chat";
-    if (!window.confirm(`Delete “${title}”? It's removed from the server, so it disappears on every device.`)) return;
+    if (!window.confirm(`Delete “${title}”? It's removed from the server, so it disappears on every device. Export it first if you want to bring it back later.`)) return;
     const r = await fetch(`/api/chats/${chatId}`, { method: "DELETE" });
     if (!r.ok && r.status !== 404) {
       setNotice(`couldn't delete: ${((await r.json().catch(() => ({}))) as { error?: string }).error ?? r.status}`);
@@ -109,7 +144,8 @@ export default function ChatClient({ persona, chats: initialChats }: { persona: 
     }
     setChats((c) => c.filter((x) => x.id !== chatId));
     loadChat(null);
-    setNotice("Chat deleted.");
+    setNotice(null);
+    setInfo("Chat deleted.");
   }
 
   useEffect(() => {
@@ -123,6 +159,7 @@ export default function ChatClient({ persona, chats: initialChats }: { persona: 
     setInput("");
     setBusy(true);
     setNotice(null);
+    setInfo(null);
     const stamp = Date.now();
     setBubbles((b) => [...b, { id: `u${stamp}`, role: "user", text }]);
     setTyping(true);
@@ -163,7 +200,7 @@ export default function ChatClient({ persona, chats: initialChats }: { persona: 
           setChats((c) => c.filter((x) => x.id !== chatId));
           await loadChat(null);
           setInput(text);
-          setNotice("That chat was deleted on another device. Send again to start a new one.");
+          setInfo("That chat was deleted on another device. Send again to start a new one.");
         } else {
           setNotice(j.error ?? `error ${res.status}`);
         }
@@ -270,6 +307,11 @@ export default function ChatClient({ persona, chats: initialChats }: { persona: 
           </select>
           <button className="link-button" onClick={showPrompt}>show prompt</button>
           {chatId && (
+            <a className="link-button" href={`/api/chats/${chatId}/export`} download>export</a>
+          )}
+          <button className="link-button" onClick={() => importRef.current?.click()} disabled={busy}>import</button>
+          <input ref={importRef} type="file" accept=".json,application/json" onChange={importFile} hidden />
+          {chatId && (
             <button className="link-button danger" onClick={deleteChat} disabled={busy}>delete chat</button>
           )}
         </div>
@@ -285,7 +327,7 @@ export default function ChatClient({ persona, chats: initialChats }: { persona: 
           return (
             <div key={b.id} className={`bubble ${b.role === "user" ? "mine" : "theirs"}`}>
               <span>{b.text}</span>
-              {lastOfReply && replies[b.replyKey!] && (
+              {lastOfReply && replies[b.replyKey!] && replies[b.replyKey!].examples.length > 0 && (
                 <button className="examples-link" onClick={() => setDrawer(b.replyKey!)}>
                   {replies[b.replyKey!].examples.length} examples
                 </button>
@@ -302,6 +344,7 @@ export default function ChatClient({ persona, chats: initialChats }: { persona: 
       </div>
 
       {notice && <p className="notice" role="alert">{notice}</p>}
+      {info && !notice && <p className="status chat-info" role="status">{info}</p>}
 
       <form className="composer" onSubmit={send}>
         <textarea

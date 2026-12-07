@@ -13,6 +13,8 @@ import * as dry from "@/app/api/chat/dry-run/route";
 import * as models from "@/app/api/models/route";
 import * as chatById from "@/app/api/chats/[id]/route";
 import * as chatsList from "@/app/api/chats/route";
+import * as chatExport from "@/app/api/chats/[id]/export/route";
+import * as chatImport from "@/app/api/chats/import/route";
 import { fresh, login, params, req } from "./helpers";
 
 const KEY = "sk-or-test-key-123";
@@ -387,6 +389,66 @@ describe("chat API", () => {
     expect(await stale.json()).toEqual({ error: "chat not found" });
     // deleting twice is a 404, which the page treats as already gone
     expect((await chatById.DELETE(req(`/api/chats/${chatId}`, { method: "DELETE", cookie }), p)).status).toBe(404);
+  });
+
+  it("exports a chat as a file, and importing it after deleting brings it back", async () => {
+    const cookie = await login();
+    const id = seed();
+    vi.stubGlobal("fetch", vi.fn(async () => sse([delta("ya\nomw")])));
+    const ev = await events(await chat.POST(req("/api/chat", { method: "POST", cookie, json: { personaId: id, message: "tacos tonight?", model: "x/y:free" } })));
+    const chatId = ev[0].data.chatId as number;
+    const p = params({ id: String(chatId) });
+
+    expect((await chatExport.GET(req(`/api/chats/${chatId}/export`), p)).status).toBe(401);
+    const r = await chatExport.GET(req(`/api/chats/${chatId}/export`, { cookie }), p);
+    expect(r.status).toBe(200);
+    expect(r.headers.get("content-disposition")).toMatch(/attachment; filename="mimic-Alex-tacos-tonight-\d{4}-\d{2}-\d{2}\.json"/);
+    const file = await r.json();
+    expect(file).toMatchObject({
+      mimicChat: 1,
+      persona: "Alex",
+      title: "tacos tonight?",
+      messages: [
+        { role: "user", content: "tacos tonight?", model: null },
+        { role: "assistant", content: "ya\nomw", model: "x/y:free" },
+      ],
+    });
+
+    await chatById.DELETE(req(`/api/chats/${chatId}`, { method: "DELETE", cookie }), p);
+    const imp = await chatImport.POST(req("/api/chats/import", { method: "POST", cookie, json: { personaId: id, chat: file } }));
+    expect(imp.status).toBe(200);
+    const j = (await imp.json()) as { chatId: number; messages: number; personaMismatch: boolean };
+    expect(j).toMatchObject({ messages: 2, personaMismatch: false });
+    const back = (await (await chatById.GET(req(`/api/chats/${j.chatId}`, { cookie }), params({ id: String(j.chatId) }))).json()) as {
+      chat: { title: string };
+      messages: { role: string; content: string; model: string | null; created_at: number }[];
+    };
+    expect(back.chat.title).toBe("tacos tonight?");
+    expect(back.messages.map((m) => [m.role, m.content, m.model])).toEqual([
+      ["user", "tacos tonight?", null],
+      ["assistant", "ya\nomw", "x/y:free"],
+    ]);
+    expect(back.messages[0].created_at).toBe(Date.parse(file.messages[0].at));
+
+    // it continues like any chat: the restored history goes to the model
+    vi.stubGlobal("fetch", vi.fn(async () => sse([delta("ok")])));
+    await events(await chat.POST(req("/api/chat", { method: "POST", cookie, json: { personaId: id, chatId: j.chatId, message: "where", model: "x/y:free" } })));
+    const sent = JSON.parse(String(((globalThis.fetch as unknown as ReturnType<typeof vi.fn>).mock.calls[0] as unknown as [string, RequestInit])[1].body));
+    expect(sent.messages.slice(1, 3)).toEqual([{ role: "user", content: "tacos tonight?" }, { role: "assistant", content: "ya\nomw" }]);
+  });
+
+  it("rejects files that aren't chat exports and flags a different persona", async () => {
+    const cookie = await login();
+    const id = seed();
+    const post = (chat: unknown, personaId = id) => chatImport.POST(req("/api/chats/import", { method: "POST", cookie, json: { personaId, chat } }));
+    const good = { mimicChat: 1, persona: "Someone Else", title: "", createdAt: "2026-01-01T00:00:00Z", messages: [{ role: "user", content: "hi", model: null, at: "x" }] };
+    expect((await post({ hello: 1 })).status).toBe(400);
+    expect((await post({ ...good, mimicChat: 9 })).status).toBe(400);
+    expect((await post({ ...good, messages: [] })).status).toBe(400);
+    expect((await post({ ...good, messages: [{ role: "system", content: "x" }] })).status).toBe(400);
+    expect((await post(good, id + 99)).status).toBe(404);
+    const r = await post(good);
+    expect(await r.json()).toMatchObject({ messages: 1, personaMismatch: true });
   });
 
   it("reports a free-limit 429 as an error event instead of failing silently", async () => {
