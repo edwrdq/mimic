@@ -2,7 +2,7 @@ import { ImageResponse } from "next/og";
 
 const SIZES = new Set([180, 192, 512]);
 
-/** PNG app icons: an ink disc of halftone dots with one orange dot, on paper. */
+/** PNG app icons: an ink disc of halftone dots with one pink dot, on paper. */
 export async function GET(req: Request, ctx: { params: Promise<{ size: string }> }) {
   const size = Number((await ctx.params).size);
   if (!SIZES.has(size)) return new Response("not found", { status: 404 });
@@ -24,7 +24,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ size: string }>
   }
   return new ImageResponse(
     (
-      <div style={{ width: size, height: size, background: "#f2ede3", display: "flex", position: "relative" }}>
+      <div style={{ width: size, height: size, background: "#f7f3ec", display: "flex", position: "relative" }}>
         {dots.map((d, i) => (
           <div
             key={i}
@@ -35,7 +35,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ size: string }>
               width: d.r * 2,
               height: d.r * 2,
               borderRadius: "50%",
-              background: d.accent ? "#ff4f1a" : "#16140f",
+              background: d.accent ? "#ff3ea5" : "#1a1a1a",
             }}
           />
         ))}

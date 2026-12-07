@@ -1,10 +1,10 @@
 // mimic service worker: makes the app installable and shows a small offline page.
 // It never caches API responses or pages: they hold private messages.
-const OFFLINE = "mimic-offline-v1";
+const OFFLINE = "mimic-offline-v2";
 const OFFLINE_HTML = `<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>mimic: offline</title>
-<body style="margin:0;display:grid;place-items:center;min-height:100vh;background:#f2ede3;color:#16140f;font:16px system-ui">
-<p>mimic needs a connection to its server. <a href="/" style="color:#ff4f1a">Retry</a></p></body>`;
+<body style="margin:0;display:grid;place-items:center;min-height:100vh;background:#f7f3ec;color:#1a1a1a;font:16px system-ui">
+<p>mimic needs a connection to its server. <a href="/" style="color:#ff3ea5">Retry</a></p></body>`;
 
 self.addEventListener("install", (e) => {
   e.waitUntil(

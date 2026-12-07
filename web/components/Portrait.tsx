@@ -37,14 +37,14 @@ export default function Portrait({ name, photo, className = "portrait" }: { name
   const scheme = useColorScheme();
   const [image, setImage] = useState<string | null>(photo);
   const [webgl, setWebgl] = useState(true);
-  const [colors, setColors] = useState({ ink: "#16140f", paper: "#f2ede3" });
+  const [colors, setColors] = useState({ ink: "#1a1a1a", paper: "#f7f3ec" });
 
   useEffect(() => {
     setImage(photo ?? monogram(name));
   }, [photo, name]);
 
   useEffect(() => {
-    setColors({ ink: cssColor("--ink", "#16140f"), paper: cssColor("--paper", "#f2ede3") });
+    setColors({ ink: cssColor("--ink", "#1a1a1a"), paper: cssColor("--paper", "#f7f3ec") });
     setWebgl(!!document.createElement("canvas").getContext("webgl2"));
   }, [scheme]);
 

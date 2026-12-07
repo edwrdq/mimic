@@ -66,3 +66,9 @@ Choices made while building that differ from, or fill gaps in, ARCHITECTURE.md.
 - **Plain-text files uploaded this way skip the per-message review** that the Paste box has: their authors show up in the "who is the person" list instead. Use the Paste box when you want to check each split.
 - **`mimic-parse authors --json`** and **`paste` without `--name`** were added to the CLI for this flow.
 - **`web/data/` is gitignored as a whole** (database, setup code, uploads, server log).
+
+## Risograph palette
+
+- The palette moved from newsprint and signal orange to risograph: cream paper `#f7f3ec`, ink `#1a1a1a`, fluorescent pink `#ff3ea5` and a teal second ink `#00a99d`. In dark mode the paper is `#141313` and the inks are `#ff5cb4` and `#2dd4bf`. ARCHITECTURE.md still describes the orange palette; this supersedes it.
+- In light mode the fluorescent inks are only 2.7–2.9:1 against the paper, so they are used for fills (buttons, the horizon, the icon dot). Text in an accent color uses deeper shades of the same inks (`--accent-text` `#c0177b`, `--accent-2-text` `#00776e`, both above 4.5:1).
+- Pink stays the primary accent (buttons, focus, progress). Teal marks secondary things: link hovers, status lines, and the band of the dot horizon below the pink glow.

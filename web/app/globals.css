@@ -1,18 +1,21 @@
 /*
- * mimic: printed matter. Paper, ink, one signal colour; 1px rules, 2-4px corners, no shadows or glass.
+ * mimic: risograph print. Cream paper, black ink, fluorescent pink plus a teal second ink; 1px rules, 2-4px corners, no shadows or glass.
  */
 
 :root {
-  --paper: #f2ede3;
-  --paper-2: #e9e2d4;
-  --ink: #16140f;
-  --ink-2: #16140fb3;
-  --ink-3: #16140f66;
-  --rule: #16140f;
-  --hair: #16140f26;
-  --accent: #ff4f1a;
-  --accent-ink: #16140f;
-  --danger: #c8321c;
+  --paper: #f7f3ec;
+  --paper-2: #eee7da;
+  --ink: #1a1a1a;
+  --ink-2: #1a1a1ab3;
+  --ink-3: #1a1a1a66;
+  --rule: #1a1a1a;
+  --hair: #1a1a1a26;
+  --accent: #ff3ea5;      /* fluorescent pink */
+  --accent-2: #00a99d;    /* teal, the second riso ink */
+  --accent-text: #c0177b;   /* the same inks, deep enough for text on paper (4.5:1+) */
+  --accent-2-text: #00776e;
+  --accent-ink: #1a1a1a;
+  --danger: #c4122f;
   --radius: 3px;
   --font-ui: var(--font-inter-tight), "Inter Tight", ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-jetbrains), "JetBrains Mono", ui-monospace, monospace;
@@ -23,15 +26,19 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --paper: #121110;
-    --paper-2: #1b1a17;
-    --ink: #ede6d6;
-    --ink-2: #ede6d6b3;
-    --ink-3: #ede6d666;
-    --rule: #ede6d6;
-    --hair: #ede6d626;
-    --accent-ink: #121110;
-    --danger: #ff6a4d;
+    --paper: #141313;
+    --paper-2: #1f1d1c;
+    --ink: #f1ece4;
+    --ink-2: #f1ece4b3;
+    --ink-3: #f1ece466;
+    --rule: #f1ece4;
+    --hair: #f1ece426;
+    --accent: #ff5cb4;
+    --accent-2: #2dd4bf;
+    --accent-text: #ff5cb4;
+    --accent-2-text: #2dd4bf;
+    --accent-ink: #141313;
+    --danger: #ff6b6b;
     --grain: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .05 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
     color-scheme: dark;
   }
@@ -49,7 +56,7 @@ body {
   min-height: 100dvh;
 }
 a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: 3px; }
-a:hover { color: var(--accent); }
+a:hover { color: var(--accent-2-text); }
 h1, h2, h3 { font-weight: 650; letter-spacing: -0.02em; line-height: 1.1; margin: 0 0 12px; }
 h1 { font-size: clamp(28px, 5vw, 44px); }
 h2 { font-size: 13px; text-transform: uppercase; letter-spacing: 0.08em; font-weight: 600; }
@@ -82,7 +89,7 @@ button, .button {
 button:hover:not(:disabled), .button:hover { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 button:disabled { opacity: 0.4; cursor: default; }
 .link-button { background: none; border: none; color: var(--ink-2); padding: 4px 2px; text-decoration: underline; text-underline-offset: 3px; font-weight: 450; }
-.link-button:hover:not(:disabled) { background: none; color: var(--accent); }
+.link-button:hover:not(:disabled) { background: none; color: var(--accent-2-text); }
 .link-button.danger { color: var(--danger); }
 .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 8px 0; }
 .file-button { display: inline-flex; position: relative; overflow: hidden; }
@@ -115,7 +122,7 @@ button:disabled { opacity: 0.4; cursor: default; }
 .reg-mark::before { left: 50%; top: -3px; bottom: -3px; width: 1px; }
 .reg-mark::after { top: 50%; left: -3px; right: -3px; height: 1px; }
 
-.status { font-family: var(--font-mono); font-size: 12.5px; border-left: 2px solid var(--accent); padding-left: 8px; }
+.status { font-family: var(--font-mono); font-size: 12.5px; border-left: 2px solid var(--accent-2); padding-left: 8px; }
 .callout { border: 1px dashed var(--rule); border-radius: var(--radius); padding: 10px 12px; margin: 10px 0; }
 
 /* ---------- top bar ---------- */
@@ -127,7 +134,7 @@ button:disabled { opacity: 0.4; cursor: default; }
 }
 .topbar nav { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
 .topbar nav a { text-decoration: none; font-weight: 500; }
-.topbar nav a:hover { color: var(--accent); }
+.topbar nav a:hover { color: var(--accent-2-text); }
 .wordmark { font-weight: 750; letter-spacing: -0.04em; font-size: 20px; text-decoration: none; display: inline-flex; gap: 8px; align-items: center; }
 .wordmark .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--accent); display: inline-block; }
 
@@ -192,7 +199,7 @@ button:disabled { opacity: 0.4; cursor: default; }
 .chat-tools { grid-column: 1 / -1; display: flex; gap: 10px; align-items: center; }
 .chat-tools select { font-size: 13px; max-width: 60vw; }
 .privacy-note { grid-column: 1 / -1; font-size: 12px; color: var(--ink-2); margin: 0; }
-.limit { font-family: var(--font-mono); font-size: 12px; color: var(--accent); display: inline-flex; gap: 8px; align-items: center; }
+.limit { font-family: var(--font-mono); font-size: 12px; color: var(--accent-text); display: inline-flex; gap: 8px; align-items: center; }
 .limit button { font-size: 12px; padding: 3px 8px; }
 .thread { overflow-y: auto; display: flex; flex-direction: column; gap: 3px; padding: 16px 2px; }
 .thread .bubble.mine { margin-top: 10px; }
@@ -200,7 +207,7 @@ button:disabled { opacity: 0.4; cursor: default; }
 .thread .bubble.theirs:not(.bubble.theirs + .bubble.theirs) { margin-top: 10px; }
 .thread .empty { margin: auto; }
 .examples-link { display: block; background: none; border: none; color: var(--ink-3); font-size: 11px; padding: 2px 0 0; font-family: var(--font-mono); text-decoration: underline; }
-.examples-link:hover:not(:disabled) { background: none; color: var(--accent); }
+.examples-link:hover:not(:disabled) { background: none; color: var(--accent-text); }
 .notice { font-family: var(--font-mono); font-size: 12.5px; color: var(--danger); margin: 4px 0; }
 .composer { display: flex; gap: 8px; align-items: flex-end; border-top: 1px solid var(--rule); padding-top: 10px; }
 .composer textarea { font-family: var(--font-ui); font-size: 15px; min-height: 42px; max-height: 160px; }

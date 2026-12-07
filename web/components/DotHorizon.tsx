@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
 import { cssColor, useColorScheme, useMotionPolicy } from "./motion";
 
 /**
- * Home and empty states: a hex grid of ink dots that rises into an orange glow at the horizon,
+ * Home and empty states: a hex grid of ink dots that rises through teal into a pink glow at the horizon,
  * with dots swelling under the cursor. Plain canvas 2D, drawn only on resize and pointer moves
  * (no animation loop), so it costs nothing while idle; static on phones and with reduced motion.
  */
@@ -18,8 +18,9 @@ export default function DotHorizon({ className = "horizon" }: { className?: stri
     if (!canvas || !motion.ready) return;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
-    const ink = cssColor("--ink", "#16140f");
-    const accent = cssColor("--accent", "#ff4f1a");
+    const ink = cssColor("--ink", "#1a1a1a");
+    const accent = cssColor("--accent", "#ff3ea5");
+    const accent2 = cssColor("--accent-2", "#00a99d");
     let pointer: { x: number; y: number } | null = null;
     let frame = 0;
 
@@ -55,8 +56,9 @@ export default function DotHorizon({ className = "horizon" }: { className?: stri
             r += lens * lens * gap * 0.32;
           }
           if (r < 0.35) continue;
-          ctx.fillStyle = glow > 0.55 ? accent : ink;
-          ctx.globalAlpha = glow > 0.55 ? Math.min(1, 0.35 + glow) : 0.22 + glow * 0.6;
+          // two riso inks: teal as the glow builds, pink at the horizon
+          ctx.fillStyle = glow > 0.55 ? accent : glow > 0.3 ? accent2 : ink;
+          ctx.globalAlpha = glow > 0.55 ? Math.min(1, 0.35 + glow) : glow > 0.3 ? 0.55 + glow * 0.4 : 0.22 + glow * 0.6;
           ctx.beginPath();
           ctx.arc(x, y, Math.min(r, gap * 0.5), 0, Math.PI * 2);
           ctx.fill();

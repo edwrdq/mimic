@@ -11,9 +11,9 @@ import { cssColor, useColorScheme, useMotionPolicy } from "./motion";
 export default function DitherReveal({ progress, active, label }: { progress: number; active: boolean; label: string }) {
   const motion = useMotionPolicy();
   const scheme = useColorScheme();
-  const [colors, setColors] = useState({ accent: "#ff4f1a", paper: "#f2ede3" });
+  const [colors, setColors] = useState({ accent: "#ff3ea5", paper: "#f7f3ec" });
   useEffect(() => {
-    setColors({ accent: cssColor("--accent", "#ff4f1a"), paper: cssColor("--paper", "#f2ede3") });
+    setColors({ accent: cssColor("--accent", "#ff3ea5"), paper: cssColor("--paper", "#f7f3ec") });
   }, [scheme]);
 
   const p = Math.max(0, Math.min(1, progress));
