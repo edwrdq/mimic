@@ -7,6 +7,7 @@ import { BubbleSplitter } from "@/lib/bubbles";
 import { clearModelCacheForTests, defaultModel, pickModels, streamChat } from "@/lib/openrouter";
 import { parseBundle } from "@/lib/bundle";
 import { saveSettings } from "@/lib/settings";
+import { streamOllama } from "@/lib/ollama-chat";
 import * as chat from "@/app/api/chat/route";
 import * as dry from "@/app/api/chat/dry-run/route";
 import * as models from "@/app/api/models/route";
@@ -229,15 +230,34 @@ describe("model list", () => {
   it("GET /api/models caches for an hour and uses the persona's last pick", async () => {
     const cookie = await login();
     const id = seed();
-    const f = vi.fn(async () => Response.json({ data: RAW_MODELS }));
+    const f = vi.fn(async (url: string) =>
+      url.endsWith("/api/tags")
+        ? Response.json({ models: [{ name: "qwen4_35b:latest", details: { parameter_size: "56.4B" } }, { name: "nomic-embed-text:latest" }] })
+        : Response.json({ data: RAW_MODELS }),
+    );
     vi.stubGlobal("fetch", f);
     const r1 = await models.GET(req(`/api/models?personaId=${id}`, { cookie }));
-    const j = (await r1.json()) as { models: unknown[]; default: string };
-    expect(j.models).toHaveLength(4);
+    const j = (await r1.json()) as { models: { id: string; group: string; name: string }[]; default: string };
+    expect(j.models).toHaveLength(5);
+    // local models are listed (embedding models left out) but never the default
+    expect(j.models.filter((m) => m.group === "local")).toEqual([expect.objectContaining({ id: "ollama/qwen4_35b", name: "qwen4_35b (56.4B)" })]);
     expect(j.default).toBe("deepseek/deepseek-v4.1-flash:free");
     await models.GET(req("/api/models", { cookie }));
-    expect(f).toHaveBeenCalledTimes(1);
+    expect(f.mock.calls.filter(([u]) => !String(u).endsWith("/api/tags"))).toHaveLength(1);
     expect(JSON.stringify(j)).not.toContain(KEY);
+  });
+
+  it("GET /api/models still lists local models when OpenRouter is down", async () => {
+    const cookie = await login();
+    vi.stubGlobal("fetch", async (url: string) =>
+      url.endsWith("/api/tags") ? Response.json({ models: [{ name: "llama4:8b" }] }) : new Response("down", { status: 503 }),
+    );
+    const r = await models.GET(req("/api/models", { cookie }));
+    expect(r.status).toBe(200);
+    const j = (await r.json()) as { models: { id: string }[]; default: string; warning: string };
+    expect(j.models.map((m) => m.id)).toEqual(["ollama/llama4:8b"]);
+    expect(j.default).toBe("ollama/llama4:8b");
+    expect(j.warning).toMatch(/OpenRouter/);
   });
 });
 
@@ -292,6 +312,56 @@ describe("chat API", () => {
     expect(sj.messages.map((m) => m.role)).toEqual(["user", "assistant", "user", "assistant"]);
     expect(sj.messages[1].model).toBe("x/y:free");
     expect(sj.messages[1].examples!.length).toBeGreaterThan(0);
+  });
+
+  it("streams a reply from local Ollama for ollama/ models, with thinking off and no OpenRouter key", async () => {
+    const cookie = await login();
+    const id = seed();
+    saveSettings({ ollamaUrl: "http://ollama.test:11434/" });
+    delete process.env.OPENROUTER_API_KEY;
+    const ndjson = ['{"message":{"role":"assistant","content":"ya "},"done":false}', '{"message":{"content":"omw\\nbet"},"done":false}', '{"done":true}'];
+    const f = vi.fn(async (_url: string, _init?: RequestInit) => {
+      const enc = new TextEncoder();
+      const text = ndjson.join("\n");
+      return new Response(
+        new ReadableStream({
+          start(c) {
+            for (let i = 0; i < text.length; i += 5) c.enqueue(enc.encode(text.slice(i, i + 5)));
+            c.close();
+          },
+        }),
+      );
+    });
+    vi.stubGlobal("fetch", f);
+    const ev = await events(await chat.POST(req("/api/chat", { method: "POST", cookie, json: { personaId: id, message: "tacos?", model: "ollama/qwen4_35b" } })));
+    expect(ev.filter((e) => e.event === "bubble").map((e) => e.data.text)).toEqual(["ya omw", "bet"]);
+    expect(ev.some((e) => e.event === "error")).toBe(false);
+    const [url, init] = f.mock.calls[0];
+    expect(url).toBe("http://ollama.test:11434/api/chat");
+    const body = JSON.parse(String(init!.body));
+    expect(body).toMatchObject({ model: "qwen4_35b", stream: true, think: false, options: { temperature: 1.1, num_predict: 400 } });
+  });
+
+  it("retries without the think flag for local models that reject it, and reports Ollama being down", async () => {
+    const bodies: Record<string, unknown>[] = [];
+    const f = async (_u: string, init?: RequestInit) => {
+      const b = JSON.parse(String(init!.body));
+      bodies.push(b);
+      return "think" in b
+        ? Response.json({ error: '"tinyllama" does not support thinking' }, { status: 400 })
+        : new Response('{"message":{"content":"hi"},"done":true}\n');
+    };
+    const out: string[] = [];
+    for await (const d of streamOllama({ model: "ollama/tinyllama", messages: [], ollamaUrl: "http://x", fetchImpl: f as typeof fetch })) out.push(d);
+    expect(out).toEqual(["hi"]);
+    expect(bodies).toHaveLength(2);
+
+    const down = (async () => {
+      throw new TypeError("fetch failed");
+    }) as typeof fetch;
+    await expect(async () => {
+      for await (const _ of streamOllama({ model: "ollama/x", messages: [], ollamaUrl: "http://x", fetchImpl: down })) void _;
+    }).rejects.toThrow(/isn't reachable/);
   });
 
   it("reports a free-limit 429 as an error event instead of failing silently", async () => {

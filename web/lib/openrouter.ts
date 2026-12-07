@@ -125,7 +125,7 @@ export type ModelOption = {
   /** USD per million tokens, prompt and completion; null for free. */
   price: { prompt: number; completion: number } | null;
   context: number | null;
-  group: "free" | "deepseek";
+  group: "free" | "deepseek" | "local";
 };
 
 type RawModel = {
@@ -197,6 +197,8 @@ export function clearModelCacheForTests() {
 /** Default: the persona's last pick, else the first free model, else DeepSeek. */
 export function defaultModel(models: ModelOption[], last: string | null): string {
   if (last) return last;
-  const firstFree = models.find((m) => m.free && m.id !== FREE_ROUTER) ?? models.find((m) => m.free);
-  return firstFree?.id ?? models.find((m) => m.group === "deepseek")?.id ?? FREE_ROUTER;
+  // local models are a choice, not the default: a big one is slow on a laptop
+  const remote = models.filter((m) => m.group !== "local");
+  const firstFree = remote.find((m) => m.free && m.id !== FREE_ROUTER) ?? remote.find((m) => m.free);
+  return firstFree?.id ?? models.find((m) => m.group === "deepseek")?.id ?? models.find((m) => m.group === "local")?.id ?? FREE_ROUTER;
 }

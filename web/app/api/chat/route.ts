@@ -2,6 +2,7 @@ import { BubbleSplitter } from "@/lib/bubbles";
 import { addChatMessage, createChat, getChat, historyOf, prepareReply } from "@/lib/chat";
 import { error, readJson, requireSession } from "@/lib/http";
 import { updatePersona } from "@/lib/ingest";
+import { isOllamaModel, streamOllama } from "@/lib/ollama-chat";
 import { OpenRouterError, streamChat } from "@/lib/openrouter";
 import { getSettings } from "@/lib/settings";
 
@@ -11,7 +12,8 @@ export const maxDuration = 120;
 type Body = { personaId?: unknown; chatId?: unknown; message?: unknown; model?: unknown };
 
 /**
- * Send a message and stream the mimic's reply as server-sent events:
+ * Send a message and stream the mimic's reply (OpenRouter, or local Ollama for `ollama/…` models)
+ * as server-sent events:
  *   meta   {chatId, model, examples}   which examples were used (for the drawer)
  *   typing {text}                      the bubble being written so far
  *   bubble {text}                      one finished text
@@ -54,14 +56,9 @@ export async function POST(req: Request) {
       const splitter = new BubbleSplitter(prepared.persona.name);
       const bubbles: string[] = [];
       try {
-        for await (const delta of streamChat({
-          model,
-          messages: prepared.messages,
-          temperature: settings.temperature,
-          maxTokens: 400,
-          referer: origin,
-          signal: req.signal,
-        })) {
+        const request = { model, messages: prepared.messages, temperature: settings.temperature, maxTokens: 400, referer: origin, signal: req.signal };
+        const deltas = isOllamaModel(model) ? streamOllama({ ...request, ollamaUrl: settings.ollamaUrl }) : streamChat(request);
+        for await (const delta of deltas) {
           for (const bubble of splitter.push(delta)) {
             bubbles.push(bubble);
             send("bubble", { text: bubble });

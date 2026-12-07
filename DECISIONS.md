@@ -85,3 +85,9 @@ Choices made while building that differ from, or fill gaps in, ARCHITECTURE.md.
 
 - Examples keep every turn whole. The 600-character cap per turn from ARCHITECTURE.md was removed at the user's request, so long messages and long bursts reach the prompt as written. One very long example can make a prompt large; the per-reply example counts in Settings are the lever for that.
 - Existing personas keep capped examples until rebuilt ("Save & rebuild" on the Import page, or any new upload for them).
+
+## Local Ollama models in chat
+
+- Installed Ollama models appear in the chat model picker under "Local (Ollama)", with ids `ollama/<name>`. They use the Ollama URL from Settings, the same one paste parsing uses. Embedding models are left out.
+- Replies come from Ollama's native `/api/chat` (streamed NDJSON) with `think: false`. Models that reject that flag are retried without it. They go through the same bubble splitting as OpenRouter replies.
+- A local model is never the default pick (a big one is slow to load on a laptop) unless it's the only model available. The model list loads from Ollama and OpenRouter independently, so either can be down without hiding the other.

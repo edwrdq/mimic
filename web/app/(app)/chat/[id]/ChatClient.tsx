@@ -13,7 +13,7 @@ const pause = (text: string) => Math.min(1400, 350 + text.length * 22);
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 function label(m: ModelOption): string {
-  const price = m.free ? "free" : m.price ? `$${m.price.prompt}/$${m.price.completion} per M` : "";
+  const price = m.group === "local" ? "on this machine" : m.free ? "free" : m.price ? `$${m.price.prompt}/$${m.price.completion} per M` : "";
   const ctx = m.context ? `${Math.round(m.context / 1000)}k ctx` : "";
   return [m.name, price, ctx].filter(Boolean).join(" · ");
 }
@@ -42,6 +42,7 @@ export default function ChatClient({ persona, chats: initialChats }: { persona: 
         if (!r.ok) throw new Error(j.error);
         setModels(j.models);
         setModel(j.default);
+        if (j.warning) setModelErr(j.warning);
       })
       .catch((e) => setModelErr(String(e.message ?? e)));
   }, [persona.id]);
@@ -188,6 +189,13 @@ export default function ChatClient({ persona, chats: initialChats }: { persona: 
                 <option key={m.id} value={m.id}>{label(m)}</option>
               ))}
             </optgroup>
+            {models.some((m) => m.group === "local") && (
+              <optgroup label="Local (Ollama)">
+                {models.filter((m) => m.group === "local").map((m) => (
+                  <option key={m.id} value={m.id}>{label(m)}</option>
+                ))}
+              </optgroup>
+            )}
             {deepseek && (
               <optgroup label="DeepSeek (paid fallback)">
                 <option value={deepseek.id}>{label(deepseek)}</option>
@@ -213,7 +221,8 @@ export default function ChatClient({ persona, chats: initialChats }: { persona: 
           </select>
           <button className="link-button" onClick={showPrompt}>show prompt</button>
         </div>
-        {current?.free && <p className="privacy-note">Free endpoints are often served by providers that log or train on prompts: real messages go to them.</p>}
+        {current?.group === "local" && <p className="muted privacy-note">Runs on the Ollama machine: messages stay local. Big models can take a while to start.</p>}
+        {current?.group === "free" && <p className="privacy-note">Free endpoints are often served by providers that log or train on prompts: real messages go to them.</p>}
         {modelErr && <p className="error">{modelErr}</p>}
       </header>
 

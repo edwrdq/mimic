@@ -44,14 +44,14 @@ export default function SettingsForm({ initial }: { initial: Settings }) {
         <input type="number" min={0} max={3650} value={s.recencyHalfLifeDays}
           onChange={(e) => setS({ ...s, recencyHalfLifeDays: Number(e.target.value) })} />
       </label>
-      <h2>Paste parsing (Ollama)</h2>
+      <h2>Ollama (local chat models and paste parsing)</h2>
       <label>
         Ollama URL
         <input value={s.ollamaUrl} onChange={(e) => setS({ ...s, ollamaUrl: e.target.value })}
           placeholder="http://localhost:11434" />
       </label>
       <label>
-        Ollama model
+        Model for paste parsing
         <input value={s.ollamaModel} onChange={(e) => setS({ ...s, ollamaModel: e.target.value })} />
       </label>
       <div className="row">
