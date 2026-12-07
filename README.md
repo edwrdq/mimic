@@ -26,7 +26,14 @@ cd parser
 cargo build --release
 ./target/release/mimic-parse authors ~/exports                      # who's in there, with counts
 ./target/release/mimic-parse build ~/exports --name "Alex" --alias Me -o alex.mimic
+MIMIC_TOKEN=mimic_... ./target/release/mimic-parse push alex.mimic --server https://your-server
+
+# pasted plain text, split by a local model through Ollama (OLLAMA_HOST, MIMIC_OLLAMA_MODEL)
+./target/release/mimic-parse paste convo.txt --name "Alex" --chat sam-sms -o sam.jsonl   # review table on stderr
+./target/release/mimic-parse build ~/exports sam.jsonl --name "Alex" -o alex.mimic          # or: build --paste convo.txt
 ```
+
+Create the upload token in the web app under Settings.
 
 Supported: WhatsApp (.txt or .zip, Android and iOS), Telegram Desktop JSON, DiscordChatExporter
 JSON, Discord data package (`messages.json`, needs `--name`), imessage-exporter `-f txt`, and any
