@@ -3,7 +3,7 @@ import { GET, POST, DELETE } from "@/app/api/session/route";
 import * as tokens from "@/app/api/tokens/route";
 import * as tokenById from "@/app/api/tokens/[id]/route";
 import { verifyUploadToken } from "@/lib/tokens";
-import { hashPassword, verifyPasswordHash } from "@/lib/auth";
+import { ensureSetupCode, hashPassword, verifyPasswordHash } from "@/lib/auth";
 import { cookieFrom, fresh, login, params, req } from "./helpers";
 
 beforeEach(() => {
@@ -36,11 +36,20 @@ describe("session API", () => {
     let r = await GET(req("/api/session"));
     expect(await r.json()).toEqual({ authenticated: false, setupNeeded: true });
 
-    r = await POST(req("/api/session", { method: "POST", json: { password: "short" } }));
+    const setupCode = ensureSetupCode()!;
+    expect(setupCode).toMatch(/^\d{6}$/);
+    // without the code from the server log, nobody on the network can claim the password
+    r = await POST(req("/api/session", { method: "POST", json: { password: "long enough pw" } }));
+    expect(r.status).toBe(400);
+    r = await POST(req("/api/session", { method: "POST", json: { password: "long enough pw", setupCode: "000000" === setupCode ? "111111" : "000000" } }));
     expect(r.status).toBe(400);
 
-    r = await POST(req("/api/session", { method: "POST", json: { password: "long enough pw" } }));
+    r = await POST(req("/api/session", { method: "POST", json: { password: "short", setupCode } }));
+    expect(r.status).toBe(400);
+
+    r = await POST(req("/api/session", { method: "POST", json: { password: "long enough pw", setupCode } }));
     expect(r.status).toBe(200);
+    expect(ensureSetupCode()).toBeNull();
     const set = r.headers.get("set-cookie")!;
     expect(set).toMatch(/HttpOnly/);
     expect(set).toMatch(/SameSite=Lax/);
@@ -76,7 +85,7 @@ describe("session API", () => {
 
   it("marks the cookie Secure behind https", async () => {
     const r = await POST(
-      req("/api/session", { method: "POST", json: { password: "long enough pw" }, headers: { "x-forwarded-proto": "https" } }),
+      req("/api/session", { method: "POST", json: { password: "long enough pw", setupCode: ensureSetupCode() }, headers: { "x-forwarded-proto": "https" } }),
     );
     expect(r.headers.get("set-cookie")).toMatch(/Secure/);
   });

@@ -105,6 +105,9 @@ Rules:\n\
 - Leave out blank lines between messages and system notices (\"X joined\", \"Messages are encrypted\").";
 
 pub fn user_prompt(numbered: &str, opts: &PasteOptions) -> String {
+    if opts.name.trim().is_empty() {
+        return format!("Paste:\n{numbered}");
+    }
     let mut known = vec![format!("{} (the person being mimicked)", opts.name)];
     for a in &opts.aliases {
         known.push(format!("{a} (also {})", opts.name));
@@ -246,6 +249,7 @@ fn accept(
 ) {
     let mut names: Vec<&str> = vec![opts.name.as_str()];
     names.extend(opts.aliases.iter().map(String::as_str));
+    names.retain(|n| !n.trim().is_empty());
     let mut prev_end = lo as i64 - 1;
     for s in spans {
         let label = format!("lines {}-{} ({})", s.start_line, s.end_line, s.author);
@@ -270,7 +274,7 @@ fn accept(
         let author = s.author.trim();
         let author = if author.is_empty() {
             "unknown".to_string()
-        } else if crate::is_person(author, &opts.name, &opts.aliases) {
+        } else if !opts.name.trim().is_empty() && crate::is_person(author, &opts.name, &opts.aliases) {
             opts.name.clone()
         } else {
             author.to_string()

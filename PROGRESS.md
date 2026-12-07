@@ -12,7 +12,14 @@ Choices that differ from the plan are in [DECISIONS.md](DECISIONS.md).
 | 5. Chat | `cc4db53` | done; the live smoke test found an empty-reply problem, fixed but not re-verified live |
 | 6. Design pass + PWA | `9c83f9d` | done; not checked on a real phone |
 
-## Test results (last run)
+## Update: network access and web uploads
+
+- The app runs on this laptop at `http://10.0.0.49:3000` (LAN) and `http://100.104.120.15:3000` (Tailscale), started detached with `npm run serve`. The log is in `web/data/server.log`. It does not restart after a reboot.
+- First run needs the setup code in `web/data/setup-code.txt`.
+- Import → "Upload exports" parses raw exports and plain-text pastes on the laptop (mimic-parse + Ollama). Checked live on fake fixtures: WhatsApp and Telegram parsed, the paste was split by `qwen4_35b`, and the persona was built in about 10 s.
+- Tests now: Rust 28 passed, web 52 passed (the export tests run the real binary against a mock Ollama).
+
+## Test results (step 6)
 
 - **Rust** (`cd parser && cargo test`): 26 passed, 0 failed. Covers every format, CRLF/BOM, WhatsApp .zip, bundle round trip, `build`, `paste` (mock Ollama: line ranges, overlap and range checks, chunking 300 lines into several requests), and `push` (mock server: token, errors).
 - **Web** (`cd web && npm test`): 48 passed, 0 failed, in 5 files. Covers migrations, login, sessions, rate limit, upload tokens, bundle ingest (including a bundle written by the real Rust binary, when it's built), turns, examples, profile numbers, FTS retrieval, paste preview and save with the verbatim check, the prompt, OpenRouter streaming (keepalives, mid-stream errors, 429, empty replies), the model list, SSE chat end to end, the manifest, icons and the photo field. OpenRouter and Ollama are mocked in every test.

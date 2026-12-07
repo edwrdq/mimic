@@ -37,6 +37,9 @@ enum Cmd {
         /// Your name, used as the author of a Discord data package (which only holds your messages).
         #[arg(long)]
         name: Option<String>,
+        /// Print JSON (authors and a per-file report) instead of a table.
+        #[arg(long)]
+        json: bool,
     },
     /// Write a .mimic bundle with only the chats where NAME speaks.
     Build {
@@ -62,7 +65,8 @@ enum Cmd {
     Paste {
         /// Text file with the paste; reads stdin when omitted or "-".
         file: Option<PathBuf>,
-        #[arg(long)]
+        /// The person being mimicked, if known (helps the model map names).
+        #[arg(long, default_value = "")]
         name: String,
         #[arg(long = "alias")]
         aliases: Vec<String>,
@@ -87,8 +91,24 @@ enum Cmd {
     },
 }
 
+/// What happened to one input file, for `authors --json`.
+#[derive(serde::Serialize)]
+struct FileReport {
+    path: String,
+    status: &'static str, // parsed | skipped | error
+    #[serde(skip_serializing_if = "Option::is_none")]
+    format: Option<String>,
+    messages: usize,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    error: Option<String>,
+}
+
 /// Parse every file, report skipped and failed files on stderr, return all messages and formats seen.
 fn load(paths: &[PathBuf], opts: &ParseOptions) -> Result<(Vec<Message>, Vec<String>)> {
+    load_with_report(paths, opts).map(|(m, f, _)| (m, f))
+}
+
+fn load_with_report(paths: &[PathBuf], opts: &ParseOptions) -> Result<(Vec<Message>, Vec<String>, Vec<FileReport>)> {
     let files = collect_files(paths);
     if files.is_empty() {
         bail!("no files found");
@@ -97,18 +117,25 @@ fn load(paths: &[PathBuf], opts: &ParseOptions) -> Result<(Vec<Message>, Vec<Str
     let mut all = Vec::new();
     let mut formats = Vec::new();
     let (mut parsed, mut skipped, mut failed) = (0, 0, 0);
+    let mut report = Vec::new();
     for fr in parse_all(&files, opts) {
+        let path = fr.path.display().to_string();
         match fr.result {
             Ok(Some(p)) => {
                 parsed += 1;
+                report.push(FileReport { path, status: "parsed", format: Some(p.format.to_string()), messages: p.messages.len(), error: None });
                 eprintln!("  {:<16} {:>7} msgs  {}", p.format, p.messages.len(), fr.path.display());
                 formats.push(p.format.to_string());
                 all.extend(p.messages);
             }
-            Ok(None) => skipped += 1,
+            Ok(None) => {
+                skipped += 1;
+                report.push(FileReport { path, status: "skipped", format: None, messages: 0, error: None });
+            }
             Err(e) => {
                 failed += 1;
                 eprintln!("  error: {e:#}");
+                report.push(FileReport { path, status: "error", format: None, messages: 0, error: Some(format!("{e:#}")) });
             }
         }
     }
@@ -117,7 +144,7 @@ fn load(paths: &[PathBuf], opts: &ParseOptions) -> Result<(Vec<Message>, Vec<Str
         all.len(),
         started.elapsed()
     );
-    Ok((all, formats))
+    Ok((all, formats, report))
 }
 
 fn paste_opts(name: &str, aliases: &[String], chat: &str, o: &OllamaArgs) -> PasteOptions {
@@ -148,11 +175,17 @@ fn run_paste(text: &str, opts: &PasteOptions) -> Result<Vec<Message>> {
 fn main() -> Result<()> {
     let cli = Cli::parse();
     match cli.cmd {
-        Cmd::Authors { paths, name } => {
+        Cmd::Authors { paths, name, json } => {
             let opts = ParseOptions { owner: name.unwrap_or_else(|| "me".into()) };
-            let (msgs, _) = load(&paths, &opts)?;
-            for (author, count) in author_counts(&msgs) {
-                println!("{count:>8}  {author}");
+            let (msgs, _, report) = load_with_report(&paths, &opts)?;
+            let counts = author_counts(&msgs);
+            if json {
+                let authors: Vec<_> = counts.iter().map(|(n, c)| serde_json::json!({"name": n, "count": c})).collect();
+                println!("{}", serde_json::json!({ "authors": authors, "files": report, "messages": msgs.len() }));
+            } else {
+                for (author, count) in counts {
+                    println!("{count:>8}  {author}");
+                }
             }
         }
         Cmd::Build { paths, name, aliases, pastes, ollama, out } => {

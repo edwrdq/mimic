@@ -47,9 +47,20 @@ Static Linux build: `cargo build --release --target x86_64-unknown-linux-musl`
 ```sh
 cd web
 npm install
-npm run dev        # http://localhost:3000
+npm run dev        # http://localhost:3000, this machine only
+npm run build && npm run serve   # production, listening on every interface (LAN, Tailscale) on port 3000
 npm test
 ```
+
+**First run:** the login page asks for a one-time setup code before you choose a password, so nobody
+else on the network can claim it first. The code is printed in the server log and written to
+`web/data/setup-code.txt` (readable only by you); both go away once the password is set.
+
+**Uploading raw exports from the web app:** on the Import page, "Upload exports" takes Telegram or
+Discord `.json`, WhatsApp `.txt`/`.zip`, iMessage `.txt`, `.csv`/`.jsonl`, and plain `.txt` files of
+pasted messages. They are processed on the server's machine: `mimic-parse` (built in `parser/`, or
+`MIMIC_PARSE_BIN`) parses exports, and Ollama (URL and model in Settings) splits pasted text. You
+pick the person, it builds, and the uploaded files are deleted (abandoned uploads after 2 hours).
 
 Environment (server only):
 
@@ -59,3 +70,4 @@ Environment (server only):
 | `MIMIC_PASSWORD` | Optional fixed login password. Without it, the first visit chooses one: set it before exposing the server. |
 | `MIMIC_DB` | SQLite path (default `web/data/mimic.db`). |
 | `OLLAMA_HOST` | Default Ollama URL for paste parsing (default `http://localhost:11434`). |
+| `MIMIC_PARSE_BIN` | Path to `mimic-parse` for web uploads (default: `../parser/target/release/mimic-parse`). |

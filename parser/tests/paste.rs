@@ -189,3 +189,14 @@ fn cli_paste_then_build_with_the_jsonl() {
     assert_eq!(h.counts.messages, 5);
     assert_eq!(msgs[0].chat, "paste/convo");
 }
+
+#[test]
+fn paste_without_a_name_keeps_authors_as_written() {
+    let mock = common::serve(rule_based);
+    let mut o = PasteOptions::new("", "paste/x");
+    o.host = mock.url.clone();
+    let r = parse_paste(CONVO, &o).unwrap();
+    assert_eq!(r.messages[1].author, "Alex");
+    let body: Value = serde_json::from_slice(&mock.received.lock().unwrap()[0].body).unwrap();
+    assert!(!body["messages"][1]["content"].as_str().unwrap().contains("Known names"));
+}

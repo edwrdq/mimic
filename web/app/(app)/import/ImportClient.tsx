@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import DitherReveal from "@/components/DitherReveal";
+import ExportUpload from "./ExportUpload";
 
 export type PersonaSummary = {
   id: number;
@@ -93,10 +94,12 @@ export default function ImportClient({ initial }: { initial: PersonaSummary[] })
     <main className="import">
       <h1>Import</h1>
 
+      <ExportUpload onBuilt={() => refresh(false)} />
+
       <section className="panel">
         <h2>Bundle</h2>
         <p className="muted">
-          Parse exports on your fastest machine, then upload the bundle here or push it:
+          Or parse exports on another machine with the CLI, and upload the bundle here or push it:
         </p>
         <pre className="mono">{`mimic-parse authors ~/exports
 mimic-parse build ~/exports --name "Alex" --alias Me -o alex.mimic

@@ -21,15 +21,21 @@ export async function GET(req: Request) {
   return json({ authenticated: hasSession(req), setupNeeded: setupNeeded() });
 }
 
-/** Log in, or on first run choose the password: `{ password }`. */
+/** Log in with `{ password }`, or on first run choose it with `{ password, setupCode }`. */
 export async function POST(req: Request) {
-  const body = await readJson<{ password?: unknown }>(req);
+  const body = await readJson<{ password?: unknown; setupCode?: unknown }>(req);
   const password = typeof body?.password === "string" ? body.password : "";
   const key = clientKey(req);
 
   if (setupNeeded()) {
-    const r = setInitialPassword(password);
-    if (!r.ok) return error(r.error, 400);
+    // One global counter for the setup code: a per-client key could be dodged by rotating headers.
+    if (tooManyFailures("setup")) return error("too many attempts, try again in 15 minutes", 429);
+    if (password.length < 8) return error("use at least 8 characters", 400);
+    const r = setInitialPassword(password, typeof body?.setupCode === "string" ? body.setupCode : "");
+    if (!r.ok) {
+      recordFailure("setup");
+      return error(r.error, 400);
+    }
   } else {
     if (tooManyFailures(key)) return error("too many attempts, try again in 15 minutes", 429);
     if (!checkPassword(password)) {

@@ -57,3 +57,12 @@ Choices made while building that differ from, or fill gaps in, ARCHITECTURE.md.
 - **PWA:** `app/manifest.ts`, PNG icons drawn by `next/og` at `/icons/192|512|180` (plus a maskable variant), `public/icon.svg`, and a service worker that only serves an offline page for navigations. It never caches pages or API responses, since they hold private messages.
 - **Phone GPU use was not measured.** No phone was available; the phone screenshot came from headless Chromium with a mobile viewport. Check the persona page and import reveal on a real phone.
 - **Picking a model no longer bumps `updated_at`**, so the persona list order and the Import page's "Arrived" notice only react to real data changes.
+
+## After v1: network access and web uploads
+
+- **The app listens on every interface** (`npm run serve` = `next start -H 0.0.0.0 -p 3000`). The ufw firewall on this laptop allows port 3000 only from the LAN subnet `10.0.0.0/24` and on `tailscale0`, not from anywhere.
+- **First-run setup code.** Once the app is reachable over the network, "the first visitor chooses the password" isn't safe. Setting the password now needs a 6-digit code from the server log or `web/data/setup-code.txt` (mode 600). Failed setup attempts share one global limit (5 per 15 minutes), so rotating `x-forwarded-for` can't be used to brute-force the code.
+- **Raw exports can be uploaded in the web app and are parsed by the Rust CLI on the server machine**, not reimplemented in TypeScript. `/api/exports` saves the files to a private folder next to the database (`web/data/uploads/<random id>`, mode 700) and runs `mimic-parse authors --json`. Any `.txt` file it doesn't recognise as an export goes through `mimic-parse paste` (Ollama URL and model from Settings). Then `/api/exports/:id` runs `build` for the person you pick and ingests the bundle. The raw files are deleted after the build, on discard, or after 2 hours. This bends the original rule that raw exports never leave the parsing machine: here the laptop is both the parsing machine and the server.
+- **Plain-text files uploaded this way skip the per-message review** that the Paste box has: their authors show up in the "who is the person" list instead. Use the Paste box when you want to check each split.
+- **`mimic-parse authors --json`** and **`paste` without `--name`** were added to the CLI for this flow.
+- **`web/data/` is gitignored as a whole** (database, setup code, uploads, server log).

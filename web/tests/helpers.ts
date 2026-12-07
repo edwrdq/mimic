@@ -1,5 +1,5 @@
 import { resetDbForTests } from "@/lib/db";
-import { resetFailuresForTests } from "@/lib/auth";
+import { ensureSetupCode, resetFailuresForTests } from "@/lib/auth";
 
 export const BASE = "http://localhost:3000";
 
@@ -31,7 +31,8 @@ export const params = <T extends Record<string, string>>(p: T) => ({ params: Pro
 /** Log in (choosing the password on first run) and return the session cookie. */
 export async function login(password = "correct horse battery"): Promise<string> {
   const { POST } = await import("@/app/api/session/route");
-  const res = await POST(req("/api/session", { method: "POST", json: { password } }));
+  const setupCode = ensureSetupCode() ?? undefined;
+  const res = await POST(req("/api/session", { method: "POST", json: { password, setupCode } }));
   if (!res.ok) throw new Error(`login failed: ${res.status}`);
   return cookieFrom(res);
 }

@@ -4,6 +4,8 @@
  * sha256 is stored.
  */
 import crypto from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
 import { getDb, now } from "./db";
 import { getSetting, setSetting } from "./settings";
 
@@ -42,11 +44,45 @@ export function checkPassword(pw: string): boolean {
   return !!stored && verifyPasswordHash(pw, stored);
 }
 
-/** First-run only: choose the password. */
-export function setInitialPassword(pw: string): { ok: true } | { ok: false; error: string } {
+/** Where the first-run setup code is written: next to the database, readable only by its owner. */
+function setupCodeFile(): string | null {
+  const db = process.env.MIMIC_DB || path.join(process.cwd(), "data", "mimic.db");
+  return db === ":memory:" ? null : path.join(path.dirname(db), "setup-code.txt");
+}
+
+/**
+ * First run on a network: whoever opens the page first must not get to choose the password.
+ * Setting it needs a one-time code that only someone on the server machine can see
+ * (printed in the server log and written to data/setup-code.txt).
+ */
+export function ensureSetupCode(): string | null {
+  if (!setupNeeded()) return null;
+  let code = getSetting("setup_code");
+  if (!code) {
+    code = crypto.randomInt(0, 1_000_000).toString().padStart(6, "0");
+    setSetting("setup_code", code);
+    const file = setupCodeFile();
+    if (file) {
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file, `${code}\n`, { mode: 0o600 });
+    }
+    console.log(`\n  mimic first-run setup code: ${code}${file ? `  (also in ${file})` : ""}\n`);
+  }
+  return code;
+}
+
+/** First-run only: choose the password, proving access to the server with the setup code. */
+export function setInitialPassword(pw: string, code: string): { ok: true } | { ok: false; error: string } {
   if (!setupNeeded()) return { ok: false, error: "a password is already set" };
+  const expected = ensureSetupCode() ?? "";
+  if (!crypto.timingSafeEqual(Buffer.from(sha256(code.trim())), Buffer.from(sha256(expected)))) {
+    return { ok: false, error: "wrong setup code (see the server log or data/setup-code.txt on the server)" };
+  }
   if (pw.length < MIN_PASSWORD) return { ok: false, error: `use at least ${MIN_PASSWORD} characters` };
   setSetting("password_hash", hashPassword(pw));
+  getDb().prepare("DELETE FROM settings WHERE key = 'setup_code'").run();
+  const file = setupCodeFile();
+  if (file) fs.rmSync(file, { force: true });
   return { ok: true };
 }
 

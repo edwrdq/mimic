@@ -50,3 +50,19 @@ fn build_fails_for_unknown_person() {
     assert!(String::from_utf8_lossy(&o.stderr).contains("no messages by"));
     assert!(!out.exists());
 }
+
+#[test]
+fn authors_json_reports_authors_and_files() {
+    let o = Command::new(env!("CARGO_BIN_EXE_mimic-parse"))
+        .args(["authors", "--json", "--name", "Alex Rivera"])
+        .arg(fixtures())
+        .output()
+        .unwrap();
+    assert!(o.status.success());
+    let v: serde_json::Value = serde_json::from_slice(&o.stdout).unwrap();
+    assert_eq!(v["authors"][0]["name"], "Alex Rivera");
+    let files = v["files"].as_array().unwrap();
+    let skipped: Vec<&str> = files.iter().filter(|f| f["status"] == "skipped").map(|f| f["path"].as_str().unwrap()).collect();
+    assert!(skipped.iter().any(|p| p.ends_with("convo.txt")), "plain-text paste is reported as skipped");
+    assert!(files.iter().any(|f| f["format"] == "telegram"));
+}

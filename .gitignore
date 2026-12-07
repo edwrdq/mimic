@@ -15,3 +15,6 @@ exports/
 *.zip
 .env*
 !.env.example
+
+# server data: database, setup code, temporary uploads
+web/data/
