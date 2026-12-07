@@ -236,6 +236,9 @@ button:disabled { opacity: 0.4; cursor: default; }
   .model-picker { justify-self: start; }
   .bubble { max-width: 88%; }
   .home-hero { height: 160px; margin: -18px -12px 14px; }
+  .topbar { padding: 10px 12px; }
+  .topbar nav { gap: 10px; font-size: 14px; flex-wrap: nowrap; }
+  .topbar nav .link-button { font-size: 14px; padding: 0; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -246,3 +249,26 @@ button:disabled { opacity: 0.4; cursor: default; }
 .burst { align-content: start; }
 main.login { max-width: none; }
 .home-hero h1 { background: var(--paper); padding: 4px 10px 6px; border: 1px solid var(--rule); border-radius: var(--radius); font-size: clamp(24px, 4vw, 36px); }
+
+/* Status page: how hot is the GPU */
+.status-hero .temp-row { display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap; margin: 4px 0 10px; }
+.status-hero .temp {
+  font-size: clamp(72px, 16vw, 148px); font-weight: 700; letter-spacing: -0.05em; line-height: 0.9;
+  /* ink when cool, the pink ink as it heats up */
+  color: color-mix(in oklab, var(--accent-text) calc(var(--heat) * 100%), var(--ink));
+}
+.status-hero .temp small { font-size: 0.3em; letter-spacing: 0; margin-left: 4px; color: var(--ink-2); }
+.status-hero .vibe { font-family: var(--font-mono); font-size: 14px; border-left: 2px solid var(--accent-2); padding-left: 8px; }
+.thermo { height: 10px; border: 1px solid var(--rule); border-radius: 2px; overflow: hidden; margin-bottom: 18px; }
+.thermo span { display: block; height: 100%; background: linear-gradient(90deg, var(--accent-2), var(--accent)); background-size: 100vw 100%; transition: width 0.6s ease; }
+.status-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 18px 28px; }
+.status-grid h2 { margin-bottom: 6px; }
+.status-grid p { margin: 4px 0; }
+.spark { width: 100%; height: 48px; color: var(--accent-2-text); border-bottom: 1px solid var(--hair); display: block; }
+.meter { height: 8px; border: 1px solid var(--rule); border-radius: 2px; overflow: hidden; margin: 6px 0; }
+.meter span { display: block; height: 100%; background: var(--ink); transition: width 0.6s ease; }
+.small { font-size: 12px; }
+.fan { display: inline-block; color: var(--accent-2-text); }
+.fan.spinning { animation: fan-spin linear infinite; }
+@keyframes fan-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .fan.spinning { animation: none; } .thermo span, .meter span { transition: none; } }

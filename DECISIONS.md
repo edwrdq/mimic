@@ -91,3 +91,9 @@ Choices made while building that differ from, or fill gaps in, ARCHITECTURE.md.
 - Installed Ollama models appear in the chat model picker under "Local (Ollama)", with ids `ollama/<name>`. They use the Ollama URL from Settings, the same one paste parsing uses. Embedding models are left out.
 - Replies come from Ollama's native `/api/chat` (streamed NDJSON) with `think: false`. Models that reject that flag are retried without it. They go through the same bubble splitting as OpenRouter replies.
 - A local model is never the default pick (a big one is slow to load on a laptop) unless it's the only model available. The model list loads from Ollama and OpenRouter independently, so either can be down without hiding the other.
+
+## Status page
+
+- `/status` shows the GPU (temperature, load, power, clock and VRAM from `nvidia-smi`, with a mood line for the temperature), what Ollama has loaded and how much of it is on the GPU, CPU temperature and fans (Linux hwmon), memory, battery, uptime, and the app's own counts. It refreshes every 3 seconds while the tab is visible, and keeps three minutes of temperature and load history in the browser.
+- Every probe is optional: no `nvidia-smi` or no hwmon gives empty values, not errors. Several open status pages share one probe per second.
+- Reads from `/sys` are marked `turbopackIgnore` so the build doesn't try to trace them.
