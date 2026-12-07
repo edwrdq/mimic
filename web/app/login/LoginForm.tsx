@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import DotHorizon from "@/components/DotHorizon";
 
 export default function LoginForm({ setup }: { setup: boolean }) {
   const [password, setPassword] = useState("");
@@ -26,10 +27,13 @@ export default function LoginForm({ setup }: { setup: boolean }) {
 
   return (
     <main className="login">
-      <form onSubmit={submit} className="login-card">
-        <h1>mimic</h1>
+      <DotHorizon />
+      <form onSubmit={submit} className="login-card crop">
+        <h1>
+          mimic<span style={{ color: "var(--accent)" }}>.</span>
+        </h1>
         <p className="muted">
-          {setup ? "First run: choose a password. You'll need it on every device." : "Enter your password."}
+          {setup ? "First run: choose a password. You'll need it on every device." : "Replies the way one person texts."}
         </p>
         <input
           type="password"

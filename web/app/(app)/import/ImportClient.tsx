@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import DitherReveal from "@/components/DitherReveal";
 
 export type PersonaSummary = {
   id: number;
@@ -19,16 +20,21 @@ export default function ImportClient({ initial }: { initial: PersonaSummary[] })
   const [status, setStatus] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [arrived, setArrived] = useState<string | null>(null);
+  const [progress, setProgress] = useState<number | null>(null);
+  const [origin, setOrigin] = useState("https://your-server");
+  useEffect(() => setOrigin(window.location.origin), []);
   const seen = useRef(new Map(initial.map((p) => [p.id, p.updated_at])));
+  const uploading = useRef(false);
 
-  async function refresh() {
+  /** Reload the list. `announce` is false after our own upload: "Arrived" is for bundles pushed from the CLI. */
+  async function refresh(announce = true) {
     const r = await fetch("/api/personas");
     if (!r.ok) return;
     const list = ((await r.json()) as { personas: PersonaSummary[] }).personas;
     for (const p of list) {
       const before = seen.current.get(p.id);
       if (before === undefined || before < p.updated_at) {
-        if (seen.current.size || before !== undefined) setArrived(`${p.name}: ${p.message_count} messages, ${p.example_count} examples`);
+        if (announce && (seen.current.size || before !== undefined)) setArrived(`${p.name}: ${p.message_count} messages, ${p.example_count} examples`);
       }
       seen.current.set(p.id, p.updated_at);
     }
@@ -38,25 +44,49 @@ export default function ImportClient({ initial }: { initial: PersonaSummary[] })
   // Watch for bundles arriving from `mimic-parse push`, while the tab is visible.
   useEffect(() => {
     const t = setInterval(() => {
-      if (document.visibilityState === "visible") refresh();
+      if (document.visibilityState === "visible" && !uploading.current) refresh();
     }, 4000);
     return () => clearInterval(t);
   }, []);
 
-  async function upload(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
+  /** Upload with XHR so the dithered reveal can follow upload progress (then the server builds). */
+  function upload(e: React.ChangeEvent<HTMLInputElement>) {
+    const input = e.target;
+    const file = input.files?.[0];
     if (!file) return;
     setBusy(true);
+    uploading.current = true;
+    setProgress(0);
     setStatus(`uploading ${file.name}…`);
     const form = new FormData();
     form.append("bundle", file);
-    const r = await fetch("/api/bundles", { method: "POST", body: form });
-    const j = await r.json();
-    setBusy(false);
-    e.target.value = "";
-    if (!r.ok) return setStatus(`upload failed: ${j.error}`);
-    setStatus(`${j.persona.name}: added ${j.added} messages (${j.duplicates} already there), ${j.examples} examples`);
-    refresh();
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", "/api/bundles");
+    xhr.upload.onprogress = (ev) => {
+      if (ev.lengthComputable) setProgress(0.8 * (ev.loaded / ev.total));
+    };
+    xhr.upload.onload = () => {
+      setProgress(0.85);
+      setStatus("building examples, profile and search index…");
+    };
+    xhr.onloadend = () => {
+      setBusy(false);
+      uploading.current = false;
+      input.value = "";
+      let j: { error?: string; persona?: { name: string }; added?: number; duplicates?: number; examples?: number } = {};
+      try {
+        j = JSON.parse(xhr.responseText);
+      } catch {}
+      if (xhr.status < 200 || xhr.status >= 300) {
+        setProgress(null);
+        setStatus(`upload failed: ${j.error ?? xhr.status}`);
+        return;
+      }
+      setProgress(1);
+      setStatus(`${j.persona!.name}: added ${j.added} messages (${j.duplicates} already there), ${j.examples} examples`);
+      refresh(false);
+    };
+    xhr.send(form);
   }
 
   return (
@@ -70,11 +100,12 @@ export default function ImportClient({ initial }: { initial: PersonaSummary[] })
         </p>
         <pre className="mono">{`mimic-parse authors ~/exports
 mimic-parse build ~/exports --name "Alex" --alias Me -o alex.mimic
-MIMIC_TOKEN=… mimic-parse push alex.mimic --server ${typeof window === "undefined" ? "" : window.location.origin}`}</pre>
+MIMIC_TOKEN=… mimic-parse push alex.mimic --server ${origin}`}</pre>
         <label className="file-button">
           <input type="file" accept=".mimic" onChange={upload} disabled={busy} />
           {busy ? "Uploading…" : "Upload .mimic bundle"}
         </label>
+        {progress !== null && <DitherReveal progress={progress} active={busy} label={busy ? `${Math.round(progress * 100)}%` : "done"} />}
         {status && <p className="status" role="status">{status}</p>}
         {arrived && <p className="status arrived" role="status">Arrived: {arrived}</p>}
       </section>
@@ -83,11 +114,11 @@ MIMIC_TOKEN=… mimic-parse push alex.mimic --server ${typeof window === "undefi
         <h2>People</h2>
         {personas.length === 0 && <p className="muted">Nothing imported yet.</p>}
         {personas.map((p) => (
-          <PersonaRow key={p.id} p={p} onChange={refresh} />
+          <PersonaRow key={p.id} p={p} onChange={() => refresh(false)} />
         ))}
       </section>
 
-      <PasteBox personas={personas} onSaved={refresh} />
+      <PasteBox personas={personas} onSaved={() => refresh(false)} />
     </main>
   );
 }

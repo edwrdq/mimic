@@ -9,7 +9,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   return (
     <>
       <header className="topbar">
-        <Link href="/" className="wordmark">mimic</Link>
+        <Link href="/" className="wordmark">
+          <span className="dot" aria-hidden="true" />
+          mimic
+        </Link>
         <nav>
           <Link href="/">Personas</Link>
           <Link href="/import">Import</Link>

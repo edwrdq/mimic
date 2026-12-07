@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { UploadToken } from "@/lib/tokens";
 
 export default function Tokens({ initial }: { initial: UploadToken[] }) {
@@ -32,7 +32,10 @@ export default function Tokens({ initial }: { initial: UploadToken[] }) {
     refresh();
   }
 
-  const origin = typeof window === "undefined" ? "https://your-server" : window.location.origin;
+  const [origin, setOrigin] = useState("https://your-server");
+  useEffect(() => setOrigin(window.location.origin), []);
+  // same output on server and client (no locale or timezone differences during hydration)
+  const day = (t: number) => new Date(t).toISOString().slice(0, 10);
 
   return (
     <section className="panel">
@@ -56,8 +59,8 @@ export default function Tokens({ initial }: { initial: UploadToken[] }) {
           <li key={t.id}>
             <span>{t.label}</span>{" "}
             <span className="muted mono">
-              created {new Date(t.created_at).toLocaleDateString()}
-              {t.last_used_at ? `, used ${new Date(t.last_used_at).toLocaleDateString()}` : ", never used"}
+              created {day(t.created_at)}
+              {t.last_used_at ? `, used ${day(t.last_used_at)}` : ", never used"}
             </span>{" "}
             <button className="link-button" onClick={() => revoke(t.id)}>revoke</button>
           </li>

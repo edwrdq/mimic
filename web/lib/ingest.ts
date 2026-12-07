@@ -14,6 +14,7 @@ export type Persona = {
   sources: string[];
   profile: Profile | null;
   model: string | null;
+  photo: string | null;
   message_count: number;
   example_count: number;
   created_at: number;
@@ -51,15 +52,29 @@ export function createPersona(name: string, aliases: string[] = [], sources: str
   return getPersona(Number(info.lastInsertRowid))!;
 }
 
-export function updatePersona(id: number, patch: { name?: string; aliases?: string[]; model?: string | null }): Persona | null {
+export const MAX_PHOTO_CHARS = 1_500_000;
+const PHOTO_RE = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
+
+export function validPhoto(photo: string): boolean {
+  return photo.length <= MAX_PHOTO_CHARS && PHOTO_RE.test(photo);
+}
+
+export function updatePersona(
+  id: number,
+  patch: { name?: string; aliases?: string[]; model?: string | null; photo?: string | null },
+): Persona | null {
   const p = getPersona(id);
   if (!p) return null;
   const name = patch.name?.trim() || p.name;
   const aliases = patch.aliases ? uniq(patch.aliases) : p.aliases;
   const model = patch.model === undefined ? p.model : patch.model;
+  const photo = patch.photo === undefined ? p.photo : patch.photo;
+  if (photo && !validPhoto(photo)) throw new Error("photo must be a JPEG, PNG or WebP data URL under 1.5 MB");
+  // the model pick changes often and shouldn't reorder the persona list
+  const touched = patch.name !== undefined || patch.aliases !== undefined || patch.photo !== undefined;
   getDb()
-    .prepare("UPDATE personas SET name = ?, aliases = ?, model = ?, updated_at = ? WHERE id = ?")
-    .run(name, JSON.stringify(aliases), model, now(), id);
+    .prepare("UPDATE personas SET name = ?, aliases = ?, model = ?, photo = ?, updated_at = ? WHERE id = ?")
+    .run(name, JSON.stringify(aliases), model, photo, touched ? now() : p.updated_at, id);
   return getPersona(id);
 }
 

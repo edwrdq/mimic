@@ -43,3 +43,17 @@ Choices made while building that differ from, or fill gaps in, ARCHITECTURE.md.
 - **Smoke test ran through the Next.js server**, because `OPENROUTER_API_KEY` wasn't set in the shell this build ran in; Next.js loaded it from `web/.env.local` (the file was never opened or printed by me). It made one `GET /models` call and one chat completion.
 - **DeepSeek V4.1 Flash is found by matching** `deepseek` + `v4.1` + `flash` in the model id or name, excluding `:free` variants (which land in the free group). The live list showed `deepseek/deepseek-v4.1-flash-1017`.
 - **Default model** when the persona has no saved pick: the first `:free` model alphabetically (not `openrouter/free`), then `openrouter/free`. The automatic "DeepSeek if no free model answers" fallback is the picker's "switch to DeepSeek" button after a 429, not an automatic retry, so money is never spent without a click.
+
+## TLS in the parser
+
+- **rustls with `ring` instead of ureq's default `aws-lc`.** Once `push` and `paste` actually used ureq, the static musl build failed to link `aws-lc-sys` on this machine (its C was built against glibc headers through the clang workaround). With `ring` the static-pie build links and runs. CI still installs `musl-tools`. HTTPS from the static binary uses the bundled webpki roots; it was not exercised against a live https server here.
+
+## Design pass
+
+- **Panels use CSS, not WebGL.** "A static grain gradient with paper texture" is a CSS gradient plus an SVG `feTurbulence` noise tile, so no panel costs a WebGL context (browsers cap them at ~16 per page).
+- **The home and login dot field is canvas 2D, not a shader.** It redraws only on resize and pointer moves (no animation loop), and ignores the pointer on phones and with reduced motion.
+- **One WebGL shader per page at most:** the halftone portrait (Paper Shaders `HalftoneDots`, hex grid, `speed: 0`, so one frame) on the persona page, and the `Dithering` import reveal, which animates only while an upload is running. Both cap their pixel count and render a static frame on phones (`pointer: coarse` and narrow) or with reduced motion. The typing indicator is a CSS 3x3 dot grid.
+- **Persona photo:** added as migration 2 (`personas.photo`), a JPEG data URL downscaled to 512 px in the browser (max 1.5 MB, JPEG/PNG/WebP only). Without a photo the portrait halftones a generated monogram. Home-page avatars are plain grayscale `<img>`s, so the list never opens several WebGL contexts.
+- **PWA:** `app/manifest.ts`, PNG icons drawn by `next/og` at `/icons/192|512|180` (plus a maskable variant), `public/icon.svg`, and a service worker that only serves an offline page for navigations. It never caches pages or API responses, since they hold private messages.
+- **Phone GPU use was not measured.** No phone was available; the phone screenshot came from headless Chromium with a mobile viewport. Check the persona page and import reveal on a real phone.
+- **Picking a model no longer bumps `updated_at`**, so the persona list order and the Import page's "Arrived" notice only react to real data changes.

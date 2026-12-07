@@ -8,6 +8,8 @@ use anyhow::{bail, Context, Result};
 use crate::bundle;
 
 pub fn agent(timeout: Duration) -> ureq::Agent {
+    // ureq is built without a bundled crypto provider; use ring (already installed is fine).
+    let _ = rustls::crypto::ring::default_provider().install_default();
     ureq::Agent::config_builder()
         .timeout_global(Some(timeout))
         .http_status_as_error(false)

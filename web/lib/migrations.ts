@@ -84,4 +84,8 @@ export const migrations: string[] = [
   );
   CREATE INDEX chat_messages_chat ON chat_messages(chat_id, id);
   `,
+
+  /* 2: persona photo for the halftone portrait (a small JPEG data URL, downscaled in the browser) */ `
+  ALTER TABLE personas ADD COLUMN photo TEXT;
+  `,
 ];
