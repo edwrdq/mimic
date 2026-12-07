@@ -4,6 +4,8 @@ pub mod bundle;
 pub mod clean;
 pub mod formats;
 pub mod message;
+pub mod paste;
+pub mod push;
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 

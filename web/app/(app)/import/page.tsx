@@ -1,11 +1,16 @@
+import { listPersonas } from "@/lib/ingest";
+import ImportClient from "./ImportClient";
+
+export const dynamic = "force-dynamic";
+
 export default function ImportPage() {
-  return (
-    <main>
-      <h1>Import</h1>
-      <p className="muted">
-        Build a bundle with <code>mimic-parse build</code>, then upload it here or push it with{" "}
-        <code>mimic-parse push</code>.
-      </p>
-    </main>
-  );
+  const personas = listPersonas().map((p) => ({
+    id: p.id,
+    name: p.name,
+    aliases: p.aliases,
+    message_count: p.message_count,
+    example_count: p.example_count,
+    updated_at: p.updated_at,
+  }));
+  return <ImportClient initial={personas} />;
 }
