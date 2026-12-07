@@ -1,0 +1,12 @@
+/* Minimal base styles; the design pass replaces these. */
+:root {
+  --paper: #f3efe6;
+  --ink: #141311;
+  --accent: #ff5a1f;
+  --rule: #14131133;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--paper); color: var(--ink); font-family: system-ui, sans-serif; }
+a { color: inherit; }
+main { max-width: 960px; margin: 0 auto; padding: 24px 16px; }
+input, textarea, button, select { font: inherit; }
