@@ -4,7 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { makeBundle, parseBundle, type BundleHeader, type Message } from "@/lib/bundle";
-import { buildExamples, capParts, ftsColumns, groupTurns } from "@/lib/turns";
+import { buildExamples, ftsColumns, groupTurns } from "@/lib/turns";
 import { buildProfile, emojisIn, profileBullets } from "@/lib/profile";
 import { ingestBundle, getPersona, updatePersona, buildPersona } from "@/lib/ingest";
 import { getDb } from "@/lib/db";
@@ -69,9 +69,11 @@ describe("turns and examples", () => {
     expect(ftsColumns(ex[1])).toEqual({ last: "msg 2", context: "msg 0\nmsg 1", reply: "msg 3" });
   });
 
-  it("caps each turn at 600 characters", () => {
-    expect(capParts(["a".repeat(500), "b".repeat(200), "c"])).toEqual(["a".repeat(500), "b".repeat(100)]);
-    expect(capParts(["short", "also"])).toEqual(["short", "also"]);
+  it("keeps long turns whole", () => {
+    const long = "a".repeat(5000);
+    const ex = buildExamples(groupTurns([m("Sam", long), m("Alex", long), m("Alex", "b".repeat(900))]), (a) => a === "Alex");
+    expect(ex[0].context[0].parts).toEqual([long]);
+    expect(ex[0].reply).toEqual([long, "b".repeat(900)]);
   });
 });
 

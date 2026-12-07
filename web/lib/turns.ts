@@ -15,7 +15,6 @@ export type Example = {
 };
 
 export const MAX_CONTEXT_TURNS = 6;
-export const MAX_TURN_CHARS = 600;
 
 /** Group messages (already in order) into turns: consecutive messages by one author in one chat. */
 export function groupTurns(messages: ChatMessage[]): Turn[] {
@@ -34,24 +33,6 @@ export function groupTurns(messages: ChatMessage[]): Turn[] {
   return turns;
 }
 
-/** Keep whole parts while they fit in `max` characters, cutting the first one that doesn't. */
-export function capParts(parts: string[], max = MAX_TURN_CHARS): string[] {
-  const out: string[] = [];
-  let used = 0;
-  for (const p of parts) {
-    const chars = [...p];
-    if (used + chars.length <= max) {
-      out.push(p);
-      used += chars.length;
-    } else {
-      const room = max - used;
-      if (room > 0) out.push(chars.slice(0, room).join(""));
-      break;
-    }
-  }
-  return out;
-}
-
 /** For every turn by the person, up to 6 earlier turns from the same chat as context and the burst as the reply. */
 export function buildExamples(turns: Turn[], isPerson: (author: string) => boolean): Example[] {
   const examples: Example[] = [];
@@ -66,8 +47,8 @@ export function buildExamples(turns: Turn[], isPerson: (author: string) => boole
       if (!isPerson(t.author)) return;
       const context = list
         .slice(Math.max(0, i - MAX_CONTEXT_TURNS), i)
-        .map((c) => ({ author: c.author, parts: capParts(c.parts) }));
-      examples.push({ chat: t.chat, pos: t.pos, ts: t.ts, context, reply: capParts(t.parts) });
+        .map((c) => ({ author: c.author, parts: c.parts }));
+      examples.push({ chat: t.chat, pos: t.pos, ts: t.ts, context, reply: t.parts });
     });
   }
   return examples;

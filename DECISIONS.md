@@ -80,3 +80,8 @@ Choices made while building that differ from, or fill gaps in, ARCHITECTURE.md.
 - Random examples are drawn with the same weights (weighted sampling without replacement).
 - Undated examples, mostly pastes, count as recent: pastes are usually recent conversations.
 - The half-life is a global setting, `recencyHalfLifeDays` (default 365; 0 turns it off). The style profile still covers all messages; basing it on a recent period is a possible next step.
+
+## No cap on turn length
+
+- Examples keep every turn whole. The 600-character cap per turn from ARCHITECTURE.md was removed at the user's request, so long messages and long bursts reach the prompt as written. One very long example can make a prompt large; the per-reply example counts in Settings are the lever for that.
+- Existing personas keep capped examples until rebuilt ("Save & rebuild" on the Import page, or any new upload for them).
