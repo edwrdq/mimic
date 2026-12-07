@@ -1,7 +1,7 @@
 /** Saved conversations with a mimic, and assembling everything one reply needs. */
 import { getDb, now } from "./db";
 import { getPersona, type Persona } from "./ingest";
-import { buildMessages, buildSystemPrompt, HISTORY_MESSAGES, type ChatTurn } from "./prompt";
+import { buildMessages, buildSystemPrompt, type ChatTurn } from "./prompt";
 import { retrieve, type RetrievedExample } from "./retrieve";
 import { getSettings } from "./settings";
 
@@ -23,9 +23,9 @@ export function createChat(personaId: number, title = ""): number {
   );
 }
 
-export function getChat(chatId: number): { id: number; persona_id: number; title: string } | null {
-  return (getDb().prepare("SELECT id, persona_id, title FROM chats WHERE id = ?").get(chatId) as
-    | { id: number; persona_id: number; title: string }
+export function getChat(chatId: number): { id: number; persona_id: number; title: string; summary: string | null; summary_upto: number } | null {
+  return (getDb().prepare("SELECT id, persona_id, title, summary, summary_upto FROM chats WHERE id = ?").get(chatId) as
+    | { id: number; persona_id: number; title: string; summary: string | null; summary_upto: number }
     | undefined) ?? null;
 }
 
@@ -64,17 +64,30 @@ export type PreparedReply = {
 
 /**
  * Everything for one reply: retrieve examples using the last 4 chat messages plus the new one,
- * build the system prompt, and add the last 20 messages of history.
+ * build the system prompt (with the chat's summary, if it has been compacted), and add the history
+ * since that summary.
  */
-export function prepareReply(personaId: number, history: ChatTurn[], message: string): PreparedReply | null {
+export function prepareReply(personaId: number, history: ChatTurn[], message: string, summary: string | null = null): PreparedReply | null {
   const persona = getPersona(personaId);
   if (!persona) return null;
   const s = getSettings();
   const recent = [...history.slice(-4).map((h) => h.content), message];
   const { query, examples } = retrieve(personaId, recent, s.examplesPerReply, s.randomExamples, s.recencyHalfLifeDays);
-  const system = buildSystemPrompt(persona.name, persona.profile, examples);
-  return { persona, system, messages: buildMessages(system, history.slice(-HISTORY_MESSAGES), message), examples, query };
+  const system = buildSystemPrompt(persona.name, persona.profile, examples, summary);
+  return { persona, system, messages: buildMessages(system, history, message), examples, query };
 }
+
+/** A chat as the prompt sees it: its summary, and the stored messages after the summary. */
+export function chatContext(chatId: number | null): { summary: string | null; history: StoredMessage[]; compacted: number } {
+  if (!chatId) return { summary: null, history: [], compacted: 0 };
+  const chat = getChat(chatId);
+  const all = chatMessages(chatId);
+  const upto = chat?.summary ? chat.summary_upto : 0;
+  const history = all.filter((m) => m.id > upto);
+  return { summary: chat?.summary ?? null, history, compacted: all.length - history.length };
+}
+
+export const turnsOf = (messages: StoredMessage[]): ChatTurn[] => messages.map((m) => ({ role: m.role, content: m.content }));
 
 export function historyOf(chatId: number | null): ChatTurn[] {
   if (!chatId) return [];

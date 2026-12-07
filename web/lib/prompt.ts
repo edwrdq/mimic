@@ -4,8 +4,6 @@ import type { RetrievedExample } from "./retrieve";
 
 export type ChatTurn = { role: "user" | "assistant"; content: string };
 
-export const HISTORY_MESSAGES = 20;
-
 export function formatExample(e: RetrievedExample, name: string): string {
   const lines: string[] = [];
   for (const c of e.context) {
@@ -18,7 +16,7 @@ export function formatExample(e: RetrievedExample, name: string): string {
 
 const oneLine = (s: string) => s.replace(/\s*\n\s*/g, " ");
 
-export function buildSystemPrompt(name: string, profile: Profile | null, examples: RetrievedExample[]): string {
+export function buildSystemPrompt(name: string, profile: Profile | null, examples: RetrievedExample[], summary: string | null = null): string {
   const parts: string[] = [];
   parts.push(
     `You are writing text messages as ${name}. Match their length, casing, punctuation, slang, emoji, humour and opinions. ` +
@@ -30,6 +28,9 @@ export function buildSystemPrompt(name: string, profile: Profile | null, example
   if (examples.length) {
     parts.push(`Real exchanges with ${name}:\n\n` + examples.map((e) => formatExample(e, name)).join("\n---\n"));
   }
+  if (summary?.trim()) {
+    parts.push(`Earlier in this conversation (a summary; the latest messages follow as chat turns):\n${summary.trim()}`);
+  }
   parts.push(
     `Reply only with ${name}'s next message or messages, one message per line, without a "${name}:" prefix. ` +
       `Don't invent private facts (addresses, phone numbers, events, names) that aren't in the examples.`,
@@ -37,7 +38,10 @@ export function buildSystemPrompt(name: string, profile: Profile | null, example
   return parts.join("\n\n");
 }
 
-/** System prompt, the last 20 chat messages, then the new message. */
+/**
+ * System prompt, the chat since the last compaction, then the new message. History isn't cut by
+ * count any more: compaction (lib/compact.ts) keeps it bounded.
+ */
 export function buildMessages(system: string, history: ChatTurn[], message: string): { role: "system" | "user" | "assistant"; content: string }[] {
-  return [{ role: "system", content: system }, ...history.slice(-HISTORY_MESSAGES), { role: "user", content: message }];
+  return [{ role: "system", content: system }, ...history, { role: "user", content: message }];
 }

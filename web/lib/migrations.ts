@@ -88,4 +88,9 @@ export const migrations: string[] = [
   /* 2: persona photo for the halftone portrait (a small JPEG data URL, downscaled in the browser) */ `
   ALTER TABLE personas ADD COLUMN photo TEXT;
   `,
+
+  /* 3: compacted chats: a running summary of the messages up to and including summary_upto */ `
+  ALTER TABLE chats ADD COLUMN summary TEXT;
+  ALTER TABLE chats ADD COLUMN summary_upto INTEGER NOT NULL DEFAULT 0;
+  `,
 ];

@@ -47,7 +47,7 @@ function ollamaError(status: number, body: string): OpenRouterError {
  * Stream text from Ollama's native /api/chat (NDJSON). `think: false` because texting needs no
  * reasoning; models that don't support the flag reject it, so it is retried without.
  */
-export async function* streamOllama(req: ChatRequest & { ollamaUrl: string }): AsyncGenerator<string> {
+export async function* streamOllama(req: ChatRequest & { ollamaUrl: string; contextTokens?: number }): AsyncGenerator<string> {
   const model = req.model.slice(OLLAMA_PREFIX.length);
   const call = (think: boolean) =>
     (req.fetchImpl ?? fetch)(`${base(req.ollamaUrl)}/api/chat`, {
@@ -58,7 +58,8 @@ export async function* streamOllama(req: ChatRequest & { ollamaUrl: string }): A
         messages: req.messages,
         stream: true,
         ...(think ? { think: false } : {}),
-        options: { temperature: req.temperature ?? 1.1, num_predict: req.maxTokens ?? 400 },
+        // num_ctx: Ollama's default (4096 here) silently cuts the start of a long prompt, i.e. the instructions
+        options: { temperature: req.temperature ?? 1.1, num_predict: req.maxTokens ?? 400, ...(req.contextTokens ? { num_ctx: req.contextTokens } : {}) },
       }),
       signal: req.signal,
     });

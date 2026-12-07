@@ -18,24 +18,28 @@ export type ChatFile = {
   title: string;
   createdAt: string;
   messages: { role: "user" | "assistant"; content: string; model: string | null; at: string }[];
+  /** The compacted summary, covering the first `messages` messages (optional). */
+  summary?: { text: string; messages: number } | null;
 };
 
 export function exportChat(chatId: number): ChatFile | null {
   const chat = getChat(chatId);
   if (!chat) return null;
   const created = getDb().prepare("SELECT created_at FROM chats WHERE id = ?").get(chatId) as { created_at: number };
+  const msgs = chatMessages(chatId);
   return {
     mimicChat: CHAT_FILE_VERSION,
     exportedAt: new Date().toISOString(),
     persona: getPersona(chat.persona_id)?.name ?? "",
     title: chat.title,
     createdAt: new Date(created.created_at).toISOString(),
-    messages: chatMessages(chatId).map((m) => ({
+    messages: msgs.map((m) => ({
       role: m.role,
       content: m.content,
       model: m.model ?? null,
       at: new Date(m.created_at).toISOString(),
     })),
+    summary: chat.summary ? { text: chat.summary, messages: msgs.filter((m) => m.id <= chat.summary_upto).length } : null,
   };
 }
 
@@ -85,8 +89,14 @@ export function importChat(personaId: number, file: ChatFile): { chatId: number;
       db.prepare("INSERT INTO chats (persona_id, title, created_at) VALUES (?, ?, ?)").run(personaId, title.slice(0, 80), time(file.createdAt, t0)).lastInsertRowid,
     );
     const ins = db.prepare("INSERT INTO chat_messages (chat_id, role, content, model, example_ids, created_at) VALUES (?, ?, ?, ?, NULL, ?)");
+    const ids: number[] = [];
     for (const m of file.messages) {
-      ins.run(chatId, m.role, m.content, typeof m.model === "string" ? m.model.slice(0, 200) : null, time(m.at, t0));
+      ids.push(Number(ins.run(chatId, m.role, m.content, typeof m.model === "string" ? m.model.slice(0, 200) : null, time(m.at, t0)).lastInsertRowid));
+    }
+    const s = file.summary;
+    if (s && typeof s.text === "string" && s.text.trim() && Number.isInteger(s.messages) && s.messages > 0) {
+      const upto = ids[Math.min(s.messages, ids.length) - 1];
+      db.prepare("UPDATE chats SET summary = ?, summary_upto = ? WHERE id = ?").run(s.text.slice(0, 20_000), upto, chatId);
     }
     const named = typeof file.persona === "string" ? file.persona.trim().toLowerCase() : "";
     return { chatId, messages: file.messages.length, personaMismatch: !!named && named !== persona.name.toLowerCase() };

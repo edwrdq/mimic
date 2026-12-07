@@ -103,3 +103,11 @@ Choices made while building that differ from, or fill gaps in, ARCHITECTURE.md.
 - "export" on the chat page downloads the chat as JSON: `{mimicChat: 1, persona, title, createdAt, messages: [{role, content, model, at}]}`. "import" restores such a file as a new chat on the persona you're viewing, keeping its title, models and times. Importing never merges into or overwrites an existing chat.
 - Which examples each reply used isn't exported: those ids point at examples that are rebuilt whenever the persona gets new data. Restored replies have no examples link.
 - A file exported from a different persona can still be imported; the page says so.
+
+## Bigger local context and compacting
+
+- **Local chat models get `num_ctx` from Settings** (`ollamaContext`, default 16384). Ollama otherwise used 4096 for `qwen4_35b`, and silently dropped the start of longer prompts, which is the instructions and examples. 16k costs about 1.1 GB more memory for that model.
+- **The 20-message history cutoff is gone. Long chats are compacted instead.** Before a reply, if the chat's messages since its last summary pass `compactAfterTokens` (default 6000, estimated at 3.5 characters a token; 0 = never), everything but the last `compactKeepMessages` (default 10) is merged into a running summary. The summary is written by the same model the chat uses, stored on the chat (`summary`, `summary_upto`), and placed in the system prompt; only the newer messages are sent as turns.
+- The chat page shows "Compacting…" while it happens. A failed summary doesn't fail the reply: the full history is sent that time, with a notice. "compact now" does it on demand.
+- Chat exports carry the summary and how many messages it covers, so an imported chat stays compacted.
+- "show prompt" reports estimated token sizes and the compaction state.

@@ -223,6 +223,12 @@ export default function ChatClient({ persona, chats: initialChats }: { persona: 
                 setChats((c) => [{ id: data.chatId, title: text.slice(0, 60), created_at: Date.now(), count: 0 }, ...c]);
               }
               setReplies((r) => ({ ...r, [replyKey]: { model: data.model, examples: data.examples } }));
+            } else if (ev === "compacting") {
+              setInfo("Compacting older messages into a summary first…");
+            } else if (ev === "compacted") {
+              setInfo(`Compacted: the summary now covers ${data.compacted} earlier messages.`);
+            } else if (ev === "notice") {
+              setNotice(data.message);
             } else if (ev === "bubble") {
               queue.push(data.text);
             } else if (ev === "error") {
@@ -249,7 +255,36 @@ export default function ChatClient({ persona, chats: initialChats }: { persona: 
       body: JSON.stringify({ personaId: persona.id, chatId, message: text }),
     });
     const j = await r.json();
-    setPrompt(r.ok ? `${j.system}\n\n— then ${j.messages.length - 2} history messages and: “${text}”\n\nsearch: ${j.query || "(no words)"}` : j.error);
+    if (!r.ok) return setPrompt(j.error);
+    const t = j.tokens, c = j.compaction;
+    setPrompt(
+      `${j.system}\n\n— then ${j.messages.length - 2} history messages and: “${text}”\n\n` +
+        `size: ~${t.total} tokens (instructions + examples ~${t.system}, history ~${t.history})\n` +
+        `compacting: ${c.summarised ? `summary covers ${c.summarised} earlier messages; ` : ""}` +
+        (c.afterTokens ? `next at ~${c.afterTokens} history tokens, keeping the last ${c.keep}` : "off") +
+        (model.startsWith("ollama/") ? `\nlocal context window: ${c.ollamaContext} tokens` : "") +
+        `\n\nsearch: ${j.query || "(no words)"}`,
+    );
+  }
+
+  async function compactNow() {
+    if (!chatId || busy) return;
+    setBusy(true);
+    setNotice(null);
+    setInfo("Compacting…");
+    const r = await fetch(`/api/chats/${chatId}/compact`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ model }),
+    });
+    const j = (await r.json().catch(() => ({}))) as { compacted?: number; kept?: number; error?: string };
+    setBusy(false);
+    if (!r.ok) {
+      setInfo(null);
+      setNotice(j.error ?? `error ${r.status}`);
+      return;
+    }
+    setInfo(`Compacted: the summary now covers ${j.compacted} earlier messages; the last ${j.kept} stay word for word.`);
   }
 
   const deepseek = models.find((m) => m.group === "deepseek");
@@ -308,6 +343,9 @@ export default function ChatClient({ persona, chats: initialChats }: { persona: 
           <button className="link-button" onClick={showPrompt}>show prompt</button>
           {chatId && (
             <a className="link-button" href={`/api/chats/${chatId}/export`} download>export</a>
+          )}
+          {chatId && (
+            <button className="link-button" onClick={compactNow} disabled={busy || !model}>compact now</button>
           )}
           <button className="link-button" onClick={() => importRef.current?.click()} disabled={busy}>import</button>
           <input ref={importRef} type="file" accept=".json,application/json" onChange={importFile} hidden />

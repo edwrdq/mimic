@@ -15,6 +15,8 @@ import * as chatById from "@/app/api/chats/[id]/route";
 import * as chatsList from "@/app/api/chats/route";
 import * as chatExport from "@/app/api/chats/[id]/export/route";
 import * as chatImport from "@/app/api/chats/import/route";
+import * as chatCompact from "@/app/api/chats/[id]/compact/route";
+import { addChatMessage, chatContext, createChat, getChat } from "@/lib/chat";
 import { fresh, login, params, req } from "./helpers";
 
 const KEY = "sk-or-test-key-123";
@@ -342,7 +344,7 @@ describe("chat API", () => {
     const [url, init] = f.mock.calls[0];
     expect(url).toBe("http://ollama.test:11434/api/chat");
     const body = JSON.parse(String(init!.body));
-    expect(body).toMatchObject({ model: "qwen4_35b", stream: true, think: false, options: { temperature: 1.1, num_predict: 400 } });
+    expect(body).toMatchObject({ model: "qwen4_35b", stream: true, think: false, options: { temperature: 1.1, num_predict: 400, num_ctx: 16384 } });
   });
 
   it("retries without the think flag for local models that reject it, and reports Ollama being down", async () => {
@@ -449,6 +451,106 @@ describe("chat API", () => {
     expect((await post(good, id + 99)).status).toBe(404);
     const r = await post(good);
     expect(await r.json()).toMatchObject({ messages: 1, personaMismatch: true });
+  });
+
+  describe("compacting", () => {
+    /** A chat with `n` alternating messages, each ~70 characters. */
+    function longChat(personaId: number, n: number): number {
+      const chatId = createChat(personaId, "long one");
+      for (let i = 0; i < n; i++) addChatMessage(chatId, i % 2 ? "assistant" : "user", `message number ${i} `.padEnd(70, "x"), i % 2 ? "x/y:free" : null);
+      return chatId;
+    }
+    /** OpenRouter mock: summary requests get `summary`, replies get `reply`. */
+    const mock = (summary: string | null, reply = "ok") =>
+      vi.fn(async (_u: string, init?: RequestInit) => {
+        const isSummary = JSON.parse(String(init!.body)).messages[0].content.includes("running summary");
+        if (isSummary && summary === null) return new Response(JSON.stringify({ error: { message: "nope" } }), { status: 500 });
+        return sse([delta(isSummary ? summary! : reply)]);
+      });
+    const bodies = (f: ReturnType<typeof mock>) => f.mock.calls.map((c) => JSON.parse(String((c as unknown as [string, RequestInit])[1].body)));
+
+    it("summarises older messages once history passes the threshold, keeping the latest word for word", async () => {
+      const cookie = await login();
+      const id = seed();
+      saveSettings({ compactAfterTokens: 200, compactKeepMessages: 4 });
+      const chatId = longChat(id, 12); // ~12 × 24 tokens > 200
+      const f = mock("Them and Alex planned tacos at 8.");
+      vi.stubGlobal("fetch", f);
+      const ev = await events(await chat.POST(req("/api/chat", { method: "POST", cookie, json: { personaId: id, chatId, message: "still on?", model: "x/y:free" } })));
+      expect(ev.map((e) => e.event).slice(0, 3)).toEqual(["compacting", "compacted", "meta"]);
+      expect(ev[1].data).toEqual({ compacted: 8, kept: 4 });
+
+      const [summaryCall, replyCall] = bodies(f);
+      expect(summaryCall.messages[1].content).toContain("message number 0");
+      expect(summaryCall.messages[1].content).toContain("message number 7");
+      expect(summaryCall.messages[1].content).not.toContain("message number 8");
+      expect(summaryCall.messages[1].content).not.toContain("still on?");
+      // the reply prompt: summary in the system prompt, then the 4 kept messages and the new one
+      expect(replyCall.messages[0].content).toContain("Earlier in this conversation");
+      expect(replyCall.messages[0].content).toContain("Them and Alex planned tacos at 8.");
+      expect(replyCall.messages.slice(1).map((m: { content: string }) => m.content.split(" ").slice(0, 3).join(" "))).toEqual([
+        "message number 8",
+        "message number 9",
+        "message number 10",
+        "message number 11",
+        "still on?",
+      ]);
+
+      // next message: below the threshold again, so no second compaction
+      const f2 = mock("unused");
+      vi.stubGlobal("fetch", f2);
+      const ev2 = await events(await chat.POST(req("/api/chat", { method: "POST", cookie, json: { personaId: id, chatId, message: "k", model: "x/y:free" } })));
+      expect(ev2.some((e) => e.event === "compacting")).toBe(false);
+      expect(bodies(f2)).toHaveLength(1);
+    });
+
+    it("never compacts when the threshold is 0, and sends whole chats (no 20-message cut)", async () => {
+      const cookie = await login();
+      const id = seed();
+      saveSettings({ compactAfterTokens: 0 });
+      const chatId = longChat(id, 30);
+      const f = mock("unused");
+      vi.stubGlobal("fetch", f);
+      const ev = await events(await chat.POST(req("/api/chat", { method: "POST", cookie, json: { personaId: id, chatId, message: "hey", model: "x/y:free" } })));
+      expect(ev.some((e) => e.event === "compacting")).toBe(false);
+      expect(bodies(f)[0].messages).toHaveLength(32);
+    });
+
+    it("sends the full history with a notice when the summary call fails", async () => {
+      const cookie = await login();
+      const id = seed();
+      saveSettings({ compactAfterTokens: 100, compactKeepMessages: 2 });
+      const chatId = longChat(id, 8);
+      const f = mock(null);
+      vi.stubGlobal("fetch", f);
+      const ev = await events(await chat.POST(req("/api/chat", { method: "POST", cookie, json: { personaId: id, chatId, message: "hey", model: "x/y:free" } })));
+      expect(ev.find((e) => e.event === "notice")!.data.message).toMatch(/couldn't compact/);
+      expect(ev.filter((e) => e.event === "bubble").map((e) => e.data.text)).toEqual(["ok"]);
+      expect(bodies(f)[1].messages).toHaveLength(10);
+      expect(getChat(chatId)!.summary).toBeNull();
+    });
+
+    it("compacts on demand, and the summary survives export and import", async () => {
+      const cookie = await login();
+      const id = seed();
+      saveSettings({ compactKeepMessages: 3 });
+      const chatId = longChat(id, 3);
+      const p = params({ id: String(chatId) });
+      vi.stubGlobal("fetch", mock("short summary"));
+      const none = await chatCompact.POST(req(`/api/chats/${chatId}/compact`, { method: "POST", cookie, json: { model: "x/y:free" } }), p);
+      expect(none.status).toBe(400);
+      for (let i = 3; i < 9; i++) addChatMessage(chatId, i % 2 ? "assistant" : "user", `later ${i}`);
+      const r = await chatCompact.POST(req(`/api/chats/${chatId}/compact`, { method: "POST", cookie, json: { model: "x/y:free" } }), p);
+      expect(await r.json()).toEqual({ summary: "short summary", compacted: 6, kept: 3 });
+
+      const file = await (await chatExport.GET(req(`/api/chats/${chatId}/export`, { cookie }), p)).json();
+      expect(file.summary).toEqual({ text: "short summary", messages: 6 });
+      const imp = (await (await chatImport.POST(req("/api/chats/import", { method: "POST", cookie, json: { personaId: id, chat: file } }))).json()) as { chatId: number };
+      const ctx = chatContext(imp.chatId);
+      expect(ctx.summary).toBe("short summary");
+      expect(ctx.compacted).toBe(6);
+      expect(ctx.history.map((m) => m.content)).toEqual(["later 6", "later 7", "later 8"]);
+    });
   });
 
   it("reports a free-limit 429 as an error event instead of failing silently", async () => {
