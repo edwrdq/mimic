@@ -34,3 +34,12 @@ Choices made while building that differ from, or fill gaps in, ARCHITECTURE.md.
 - **Example context is stored as `[{author, parts}]`** rather than `{author, text}`, so the prompt can print one line per message in a burst.
 - **Settings** has its own route, `GET/POST /api/settings` (temperature, examples per reply, random examples, Ollama URL and model), which ARCHITECTURE.md's route table doesn't list.
 - **TypeScript 7 and Next.js 16** are the current releases and are used as-is. `npm run typecheck` turns off incremental mode because TS 7's cache gave stale errors.
+
+## Chat
+
+- **Bubble splitting happens on the server.** `/api/chat` streams SSE events (`meta` with the examples used, `typing` with the bubble being written, `bubble` per finished text, `error`, `done`); the browser adds the typing pause between bubbles. A leading `NAME:` (full name or first name) is stripped from every bubble, not only the first, because models often prefix each line.
+- **The assistant reply is saved as one `chat_messages` row** with bubbles joined by newlines, plus the model and the example ids, so the examples drawer works for old replies too.
+- **Empty replies are an error, not silence.** The one real smoke test (below) got a 200 stream with no content from `openrouter/free`. The client now raises "the model returned no text (finish_reason …)" when that happens, and every request sends `reasoning: {effort: "minimal", exclude: true}` so thinking models don't spend the 400-token budget on hidden reasoning. Whether that fixes the empty reply is **not yet verified** against the live API: you allowed one real call only.
+- **Smoke test ran through the Next.js server**, because `OPENROUTER_API_KEY` wasn't set in the shell this build ran in; Next.js loaded it from `web/.env.local` (the file was never opened or printed by me). It made one `GET /models` call and one chat completion.
+- **DeepSeek V4.1 Flash is found by matching** `deepseek` + `v4.1` + `flash` in the model id or name, excluding `:free` variants (which land in the free group). The live list showed `deepseek/deepseek-v4.1-flash-1017`.
+- **Default model** when the persona has no saved pick: the first `:free` model alphabetically (not `openrouter/free`), then `openrouter/free`. The automatic "DeepSeek if no free model answers" fallback is the picker's "switch to DeepSeek" button after a 429, not an automatic retry, so money is never spent without a click.
