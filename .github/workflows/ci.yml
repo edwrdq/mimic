@@ -1,0 +1,66 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  parser-linux:
+    name: parser (x86_64-unknown-linux-musl, static)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: parser
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install musl tools
+        run: sudo apt-get update && sudo apt-get install -y musl-tools
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-unknown-linux-musl
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: parser
+      - name: Test
+        run: cargo test --locked
+      - name: Build static binary
+        env:
+          CC_x86_64_unknown_linux_musl: musl-gcc
+        run: cargo build --locked --release --target x86_64-unknown-linux-musl
+      - name: Check it is static and runs
+        run: |
+          BIN=target/x86_64-unknown-linux-musl/release/mimic-parse
+          file "$BIN"
+          file "$BIN" | grep -Eq 'static(-pie)? linked'
+          "$BIN" authors ../fixtures --name "Alex Rivera"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mimic-parse-x86_64-linux-musl
+          path: parser/target/x86_64-unknown-linux-musl/release/mimic-parse
+
+  parser-windows:
+    name: parser (x86_64-pc-windows-msvc)
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: parser
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: parser
+      - name: Test
+        run: cargo test --locked
+      - name: Build
+        run: cargo build --locked --release --target x86_64-pc-windows-msvc
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mimic-parse-x86_64-windows-msvc
+          path: parser/target/x86_64-pc-windows-msvc/release/mimic-parse.exe

@@ -1,0 +1,2 @@
+# keep fixture bytes exact on every OS (tests add CRLF themselves)
+fixtures/** -text

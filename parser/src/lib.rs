@@ -1,5 +1,6 @@
 //! mimic-parse: turn chat exports and pasted text into a `.mimic` bundle of messages.
 
+pub mod bundle;
 pub mod clean;
 pub mod formats;
 pub mod message;
