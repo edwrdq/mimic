@@ -71,7 +71,7 @@ export function prepareReply(personaId: number, history: ChatTurn[], message: st
   if (!persona) return null;
   const s = getSettings();
   const recent = [...history.slice(-4).map((h) => h.content), message];
-  const { query, examples } = retrieve(personaId, recent, s.examplesPerReply, s.randomExamples);
+  const { query, examples } = retrieve(personaId, recent, s.examplesPerReply, s.randomExamples, s.recencyHalfLifeDays);
   const system = buildSystemPrompt(persona.name, persona.profile, examples);
   return { persona, system, messages: buildMessages(system, history.slice(-HISTORY_MESSAGES), message), examples, query };
 }

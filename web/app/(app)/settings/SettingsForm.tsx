@@ -39,6 +39,11 @@ export default function SettingsForm({ initial }: { initial: Settings }) {
         <input type="number" min={0} max={20} value={s.randomExamples}
           onChange={(e) => setS({ ...s, randomExamples: Number(e.target.value) })} />
       </label>
+      <label>
+        Favour recent messages: half-life in days <span className="muted">(0 = treat all years the same)</span>
+        <input type="number" min={0} max={3650} value={s.recencyHalfLifeDays}
+          onChange={(e) => setS({ ...s, recencyHalfLifeDays: Number(e.target.value) })} />
+      </label>
       <h2>Paste parsing (Ollama)</h2>
       <label>
         Ollama URL

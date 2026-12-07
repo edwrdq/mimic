@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { makeBundle, type Message } from "@/lib/bundle";
 import { ingestBundle } from "@/lib/ingest";
-import { buildQuery, retrieve } from "@/lib/retrieve";
+import { RECENCY_FLOOR, buildQuery, recencyWeight, retrieve } from "@/lib/retrieve";
 import { buildSystemPrompt, formatExample } from "@/lib/prompt";
 import { BubbleSplitter } from "@/lib/bubbles";
 import { clearModelCacheForTests, defaultModel, pickModels, streamChat } from "@/lib/openrouter";
@@ -92,6 +92,36 @@ describe("retrieval", () => {
     const all = new Set(examples.map((e) => e.id));
     expect(all.size).toBe(examples.length);
     expect(examples.filter((e) => !e.matched).every((e) => e.context.length > 0)).toBe(true);
+  });
+
+  it("weights examples by age from the persona's newest message", () => {
+    const newest = Date.parse("2025-06-01T00:00:00");
+    expect(recencyWeight("2025-06-01T00:00:00", newest, 365)).toBe(1);
+    expect(recencyWeight("2024-06-01T00:00:00", newest, 365)).toBeCloseTo(RECENCY_FLOOR + (1 - RECENCY_FLOOR) / 2, 2);
+    expect(recencyWeight("2015-06-01T00:00:00", newest, 365)).toBeCloseTo(RECENCY_FLOOR, 2);
+    expect(recencyWeight(null, newest, 365)).toBe(1); // undated (pastes) count as recent
+    expect(recencyWeight("2015-06-01T00:00:00", newest, 0)).toBe(1); // off
+  });
+
+  it("prefers a recent example over an equally good old one, unless turned off", () => {
+    // The same exchange in 2019 and 2025, worded the way the person wrote at the time.
+    const at = (ts: string) => (author: string, text: string, chat: string): Message => ({ author, text, chat, ts, source: "export" });
+    const old = at("2019-03-01T12:00:00"), now = at("2025-03-01T12:00:00");
+    const msgs: Message[] = [
+      old("Sam", "pizza tonight?", "whatsapp/Sam"), old("Alex", "Sure, sounds good.", "whatsapp/Sam"),
+      now("Sam", "pizza tonight?", "whatsapp/Sam 2"), now("Alex", "ya omw", "whatsapp/Sam 2"),
+    ];
+    const b = parseBundle(makeBundle({ mimic: 1, name: "Alex", aliases: [], sources: ["whatsapp"], counts: { messages: 0, chats: 0, person: 0 } }, msgs));
+    const id = ingestBundle(b.header, b.messages).persona.id;
+    expect(retrieve(id, ["pizza tonight?"], 1, 0, 365).examples[0].reply).toEqual(["ya omw"]);
+    // Random picks lean recent too. Weights are ~1 vs ~0.26, so the 2025 one should win ~79% of draws.
+    let recent = 0;
+    for (let i = 0; i < 400; i++) if (retrieve(id, [], 0, 1, 365).examples[0].reply[0] === "ya omw") recent++;
+    expect(recent / 400).toBeGreaterThan(0.65);
+    // Turned off, the draw is even.
+    let off = 0;
+    for (let i = 0; i < 400; i++) if (retrieve(id, [], 0, 1, 0).examples[0].reply[0] === "ya omw") off++;
+    expect(off / 400).toBeLessThan(0.65);
   });
 
   it("only searches the persona's own examples", () => {

@@ -72,3 +72,11 @@ Choices made while building that differ from, or fill gaps in, ARCHITECTURE.md.
 - The palette moved from newsprint and signal orange to risograph: cream paper `#f7f3ec`, ink `#1a1a1a`, fluorescent pink `#ff3ea5` and a teal second ink `#00a99d`. In dark mode the paper is `#141313` and the inks are `#ff5cb4` and `#2dd4bf`. ARCHITECTURE.md still describes the orange palette; this supersedes it.
 - In light mode the fluorescent inks are only 2.7–2.9:1 against the paper, so they are used for fills (buttons, the horizon, the icon dot). Text in an accent color uses deeper shades of the same inks (`--accent-text` `#c0177b`, `--accent-2-text` `#00776e`, both above 4.5:1).
 - Pink stays the primary accent (buttons, focus, progress). Teal marks secondary things: link hovers, status lines, and the band of the dot horizon below the pink glow.
+
+## Favouring recent examples
+
+- Retrieval multiplies each match's bm25 relevance by a recency weight: `0.25 + 0.75 × 0.5^(age / half-life)`. Age is counted back from the persona's newest message, not from today, so an archive that stops years ago isn't penalised as a whole. A very old example keeps a quarter of its relevance, so it still wins when it matches much better.
+- With recency on, retrieval considers up to 25× as many bm25 candidates (at most 500) before re-ranking, so a recent match further down the bm25 list can still surface.
+- Random examples are drawn with the same weights (weighted sampling without replacement).
+- Undated examples, mostly pastes, count as recent: pastes are usually recent conversations.
+- The half-life is a global setting, `recencyHalfLifeDays` (default 365; 0 turns it off). The style profile still covers all messages; basing it on a recent period is a possible next step.

@@ -4,6 +4,8 @@ export type Settings = {
   temperature: number;
   examplesPerReply: number;
   randomExamples: number;
+  /** Favour newer examples: an example this many days older counts for half as much (0 = off). */
+  recencyHalfLifeDays: number;
   ollamaUrl: string;
   ollamaModel: string;
 };
@@ -12,6 +14,7 @@ export const DEFAULT_SETTINGS: Settings = {
   temperature: 1.1,
   examplesPerReply: 12,
   randomExamples: 4,
+  recencyHalfLifeDays: 365,
   ollamaUrl: process.env.OLLAMA_HOST || "http://localhost:11434",
   ollamaModel: process.env.MIMIC_OLLAMA_MODEL || "qwen4_35b",
 };
@@ -38,6 +41,7 @@ export function saveSettings(patch: Partial<Settings>): Settings {
   if (patch.temperature !== undefined) next.temperature = clamp(Number(patch.temperature), 0, 2);
   if (patch.examplesPerReply !== undefined) next.examplesPerReply = Math.round(clamp(Number(patch.examplesPerReply), 0, 40));
   if (patch.randomExamples !== undefined) next.randomExamples = Math.round(clamp(Number(patch.randomExamples), 0, 20));
+  if (patch.recencyHalfLifeDays !== undefined) next.recencyHalfLifeDays = Math.round(clamp(Number(patch.recencyHalfLifeDays), 0, 3650));
   if (patch.ollamaUrl !== undefined) next.ollamaUrl = String(patch.ollamaUrl).trim();
   if (patch.ollamaModel !== undefined) next.ollamaModel = String(patch.ollamaModel).trim();
   setSetting("app", JSON.stringify(next));
