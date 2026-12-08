@@ -19,3 +19,9 @@ exports/
 
 # server data: database, setup code, temporary uploads
 web/data/
+
+# personal chats kept in the repo folder
+/*.txt
+/*.json
+/*.jsonl
+/*.csv
