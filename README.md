@@ -62,6 +62,35 @@ pasted messages. They are processed on the server's machine: `mimic-parse` (buil
 `MIMIC_PARSE_BIN`) parses exports, and Ollama (URL and model in Settings) splits pasted text. You
 pick the person, it builds, and the uploaded files are deleted (abandoned uploads after 2 hours).
 
+### Running in the background
+
+`npm run serve` stops for good if it crashes or the machine reboots. To keep it up, run it as a
+systemd user service (Linux) with [deploy/mimic.service](deploy/mimic.service). It restarts 5 seconds
+after a crash and starts on boot.
+
+The file assumes the repo is at `~/Documents/github/mimic` and npm is at `/usr/bin/npm`; edit it if
+not. Stop any `npm run serve` already using port 3000, then, from the repo root:
+
+```sh
+(cd web && npm install && npm run build)
+mkdir -p ~/.config/systemd/user web/data
+cp deploy/mimic.service ~/.config/systemd/user/
+systemctl --user daemon-reload
+systemctl --user enable --now mimic
+loginctl enable-linger      # start on boot, and keep running after logout
+```
+
+Day to day:
+
+```sh
+systemctl --user status mimic
+systemctl --user stop mimic
+(cd web && npm run build) && systemctl --user restart mimic   # after changing code
+tail -f web/data/server.log
+```
+
+Local models need Ollama, which runs separately as its own service.
+
 Environment (server only):
 
 | Variable | Purpose |

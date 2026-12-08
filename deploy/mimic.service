@@ -1,0 +1,15 @@
+# systemd user service for the mimic web app. Install steps: README.md, "Running in the background".
+# %h is your home folder; change the paths if the repo lives somewhere else.
+[Unit]
+Description=mimic web app (port 3000)
+
+[Service]
+WorkingDirectory=%h/Documents/github/mimic/web
+ExecStart=/usr/bin/npm run serve
+Restart=always
+RestartSec=5
+StandardOutput=append:%h/Documents/github/mimic/web/data/server.log
+StandardError=append:%h/Documents/github/mimic/web/data/server.log
+
+[Install]
+WantedBy=default.target

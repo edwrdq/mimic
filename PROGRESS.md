@@ -14,7 +14,7 @@ Choices that differ from the plan are in [DECISIONS.md](DECISIONS.md).
 
 ## Update: network access and web uploads
 
-- The app runs on this laptop at `http://10.0.0.49:3000` (LAN) and `http://100.104.120.15:3000` (Tailscale), started detached with `npm run serve`. The log is in `web/data/server.log`. It does not restart after a reboot.
+- The app runs on this laptop on port 3000 (LAN and Tailscale) as the systemd user service `mimic`, which restarts it after a crash or reboot (see the README, "Running in the background"). The log is in `web/data/server.log`.
 - First run needs the setup code in `web/data/setup-code.txt`.
 - Import → "Upload exports" parses raw exports and plain-text pastes on the laptop (mimic-parse + Ollama). Checked live on fake fixtures: WhatsApp and Telegram parsed, the paste was split by `qwen4_35b`, and the persona was built in about 10 s.
 - Tests now: Rust 28 passed, web 52 passed (the export tests run the real binary against a mock Ollama).

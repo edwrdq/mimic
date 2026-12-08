@@ -111,3 +111,9 @@ Choices made while building that differ from, or fill gaps in, ARCHITECTURE.md.
 - The chat page shows "Compacting…" while it happens. A failed summary doesn't fail the reply: the full history is sent that time, with a notice. "compact now" does it on demand.
 - Chat exports carry the summary and how many messages it covers, so an imported chat stays compacted.
 - "show prompt" reports estimated token sizes and the compaction state.
+
+## Background service
+
+- **The app runs as a systemd user service** (`deploy/mimic.service`), replacing a detached `npm run serve`. A user service needs no root; with lingering on, it starts at boot without a login.
+- `Restart=always` with a 5-second wait, so systemd's start limit (5 tries in 10 seconds) never makes it give up.
+- Output is appended to `web/data/server.log`, where the docs already point for the setup code.
